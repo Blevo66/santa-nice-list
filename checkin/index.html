@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grotto Check-in">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#5c0d14">
+<title>Grotto Check-in</title>
+<style>
+:root{--red:#9e1b25;--red2:#5c0d14;--green:#1f8a3c;--green2:#0d4a1f;--cream:#fbf3df;--ink:#1d1410;--gold:#ffd76a;--card:#2d231d;--card2:#3a2e26}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font:18px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--cream);background:#1b1512}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+h1{margin:0;font-size:clamp(28px,4.6vw,56px);line-height:1.05;font-weight:800}
+h2{margin:0;font-size:clamp(20px,2.8vw,30px);font-weight:700}
+p{margin:0}
+.muted{opacity:.7}
+.wrap{max-width:900px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 20px 90px;display:flex;flex-direction:column;gap:16px}
+input{font:inherit;font-size:24px;padding:12px 14px;border-radius:12px;border:0;width:100%;color:var(--ink);background:#fff;min-width:0}
+input.sm{font-size:20px;padding:10px 12px}
+.go{background:var(--gold);color:var(--ink);font-weight:800;font-size:22px;padding:14px 20px;border-radius:14px;min-height:56px}
+.go.green{background:var(--green);color:#fff}
+.go:disabled{opacity:.4}
+.ghost{background:rgba(255,255,255,.12);border-radius:12px;padding:12px 18px;font-size:18px;font-weight:700;min-height:52px}
+.row{display:flex;gap:10px;align-items:center}
+.row>input{flex:1}
+select{font:inherit;font-size:20px;padding:12px 10px;border-radius:12px;border:0;color:var(--ink);background:var(--cream);min-height:56px;max-width:45%}
+select.other{background:var(--gold)}
+.hint{font-size:16px}
+.err{background:#5c1a14;border-radius:12px;padding:12px 14px;font-size:17px}
+
+/* setup */
+#setup{position:fixed;inset:0;overflow:auto;display:flex;align-items:flex-start;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#7a1420,var(--red2));text-align:center;padding:30px 16px}
+.card{background:rgba(0,0,0,.25);border-radius:22px;padding:24px;width:min(640px,96vw);display:flex;flex-direction:column;gap:16px;margin:auto 0}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.role{background:var(--cream);color:var(--ink);border-radius:16px;padding:20px 10px;font-size:24px;font-weight:800;min-height:110px}
+.role small{display:block;font-size:15px;font-weight:500;opacity:.7;margin-top:6px}
+.role.on{outline:5px solid var(--gold)}
+#room{text-align:center;text-transform:uppercase;letter-spacing:.12em}
+details.lookupX{text-align:left;background:rgba(0,0,0,.2);border-radius:14px;padding:12px 14px}
+details.lookupX summary{font-weight:700;cursor:pointer;padding:6px 0}
+details.lookupX label{display:block;font-size:15px;margin:10px 0 4px;opacity:.85}
+
+/* lists */
+.list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.item{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:14px;padding:12px 14px;min-height:64px}
+.item .who{flex:1;min-width:0}
+.item .n{display:block;font-size:26px;font-weight:700;overflow-wrap:anywhere}
+.item .extra{display:block;font-size:18px;opacity:.9;margin-top:2px}
+.item .tm{font-size:18px;opacity:.7;font-variant-numeric:tabular-nums}
+.item .x{background:rgba(255,255,255,.1);border-radius:10px;padding:10px 14px;font-size:16px;min-height:48px}
+.side{display:flex;flex-direction:column;align-items:stretch;gap:8px;flex:none}
+.status{border-radius:12px;padding:10px 14px;font-weight:900;font-size:18px;text-align:center;white-space:nowrap;letter-spacing:.02em}
+.status.waiting{background:var(--gold);color:var(--ink);animation:pulseW 2s ease-in-out infinite}
+.status.seen{background:var(--green);color:#fff}
+@keyframes pulseW{50%{box-shadow:0 0 0 6px rgba(255,215,106,.25)}}
+@media (prefers-reduced-motion:reduce){.status.waiting{animation:none}}
+#eList .item.doneElf{background:#22301f}
+.flash{animation:flash 1.4s ease-out}
+@keyframes flash{from{background:var(--gold);color:var(--ink)}}
+.brand{display:flex;align-items:center;gap:14px}
+.brand .logo{width:clamp(64px,8vw,92px);height:auto;flex:none;transform:rotate(-6deg)}
+.setupLogo{width:176px;height:auto;margin:-84px auto -6px}
+#setup .card{margin-top:60px}
+.empty::before{content:"";display:block;width:110px;height:110px;margin:0 auto 12px;background:url(lwp-logo-320.png) center/contain no-repeat;opacity:.35}
+.empty{padding:30px 10px;text-align:center;font-size:22px;opacity:.6}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.count{font-size:clamp(18px,2.4vw,26px);font-weight:700;opacity:.85}
+
+/* Elf HQ: search results */
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{background:rgba(255,255,255,.1);border-radius:12px;padding:12px 16px;font-weight:700;font-size:18px;min-height:52px}
+.tab.dev{border:2px dashed rgba(255,215,106,.6);background:transparent}
+.tab.on{background:var(--cream);color:var(--ink)}
+.panel{background:#261d18;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.bk{background:var(--card2);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.bk h3{margin:0;font-size:24px}
+.bkTop{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.slotBadge{background:var(--gold);color:var(--ink);border-radius:14px;padding:6px 14px;text-align:center;line-height:1.05;flex:none}
+.slotBadge small{display:block;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.slotBadge b{font-size:32px;font-weight:900;font-variant-numeric:tabular-nums}
+.slotBadge.early{background:#c62828;color:#fff}
+.refTip{margin:0;font-size:16px;background:rgba(255,215,106,.12);border-left:4px solid var(--gold);border-radius:8px;padding:10px 12px;color:var(--cream)}
+.refTip b{color:var(--gold)}
+.mono{font-family:ui-monospace,Menlo,monospace;letter-spacing:.03em}
+.bk .meta{font-size:16px;color:rgba(251,243,223,.75)}
+.bk .meta .early{color:#fff;background:#c62828;font-weight:800;border-radius:8px;padding:3px 8px;opacity:1}
+.kid{display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.2);border-radius:12px;padding:10px 12px;min-height:56px;text-align:left;width:100%}
+.kid .box{width:30px;height:30px;border-radius:8px;border:3px solid var(--cream);flex:none;display:grid;place-items:center;font-weight:900}
+.kid.on .box{background:var(--green);border-color:var(--green)}
+.kid.on .box::after{content:"✓";color:#fff}
+.kid .kn{font-size:22px;font-weight:700}
+.kid .kw{font-size:17px;opacity:.8}
+.kid.done{opacity:.5}
+.kid.done .box{border-style:dashed}
+.kidRow{display:grid;grid-template-columns:2fr 1fr 3fr auto;gap:8px;align-items:center}
+.kidRow .rm{background:rgba(255,255,255,.1);border-radius:10px;min-height:48px;padding:0 14px}
+@media (max-width:640px){.kidRow{grid-template-columns:1fr 1fr}.kidRow input:nth-child(3){grid-column:1/-1}}
+
+/* Grotto */
+#grotto .wrap{max-width:1100px}
+#gList .item{background:var(--green);min-height:76px;cursor:pointer;align-items:flex-start}
+#gList .item .num,#gList .item .tm{padding-top:12px}
+#gList .item .sub{display:block;font-size:clamp(16px,2vw,20px);opacity:.85;margin-top:2px}
+#gList .item .kids{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+#gList .item .k{background:rgba(0,0,0,.18);border-radius:10px;padding:8px 12px;font-size:clamp(20px,2.6vw,28px)}
+#gList .item .k b{font-weight:800}
+#gList .item .k .age{opacity:.85}
+#gList .item .k .wish{display:block;font-size:.8em;opacity:.95}
+.inBtn{background:var(--cream);color:var(--ink);font-weight:800;font-size:clamp(18px,2.2vw,24px);border-radius:14px;padding:14px 20px;min-height:60px;white-space:nowrap;align-self:center}
+#gList .item.seen .inBtn{background:rgba(255,255,255,.15);color:var(--cream);font-weight:700}
+#gList .item .n{font-size:clamp(28px,4vw,46px)}
+#gList .item .extra{font-size:clamp(18px,2.4vw,26px)}
+#gList .item .num{font-size:20px;font-weight:800;opacity:.75;min-width:2.2em;font-variant-numeric:tabular-nums}
+#gList .item .tm{text-align:center;line-height:1.05;font-size:clamp(28px,3.8vw,42px);font-weight:900;font-variant-numeric:tabular-nums;opacity:1;min-width:4.2em}
+#gList .item .tm small{display:block;font-size:14px;opacity:.85;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
+#gList .item .tm.booked{background:var(--gold);color:var(--ink);border-radius:14px;padding:8px 12px;align-self:center}
+#gList .item .tm.booked.over{background:#c62828;color:#fff;animation:pulseR 1.6s ease-in-out infinite}
+@keyframes pulseR{50%{box-shadow:0 0 0 7px rgba(198,40,40,.35)}}
+@media (prefers-reduced-motion:reduce){#gList .item .tm.booked.over{animation:none}}
+#gList .item .tm.booked.none{background:rgba(255,255,255,.15);color:var(--cream)}
+#gList .item.seen .tm.booked{background:rgba(255,255,255,.18);color:var(--cream)}
+.late{display:inline-block;background:#e65100;color:#fff;font-weight:800;font-size:15px;border-radius:8px;padding:3px 8px;margin-top:6px}
+#lateBanner{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:15;background:#e65100;color:#fff;border-radius:16px;padding:14px 18px;display:flex;gap:14px;align-items:center;box-shadow:0 12px 40px rgba(0,0,0,.55);max-width:94vw;font-size:clamp(18px,2.4vw,24px);font-weight:700;animation:paIn .25s ease-out}
+#lateBanner button{background:rgba(255,255,255,.2);border-radius:10px;padding:10px 14px;font-weight:800;min-height:48px}
+#gList .item.seen{background:#3a302a;opacity:.6}
+/* where they are in their window */
+#gList .item.st-early{background:#4a4f57}
+#gList .item.st-now{background:var(--green)}
+#gList .item.st-ending{background:#0e4f24;box-shadow:inset 0 0 0 4px #ff9800}
+#gList .item.st-over{background:#a51d1d}
+#gList .item .wstate{display:block;font-size:clamp(16px,2vw,20px);font-weight:800;margin-top:4px}
+#gList .item.st-over .tm.booked.over{background:#5e0b0b}
+#gList .item.isNext{outline:4px solid var(--cream);outline-offset:-4px}
+/* Next in */
+.key{display:flex;gap:8px;flex-wrap:wrap}
+.key span{border-radius:999px;padding:6px 12px;font-size:15px;font-weight:800}
+.k-early{background:#4a4f57}.k-now{background:var(--green)}.k-ending{background:#0e4f24;box-shadow:inset 0 0 0 3px #ff9800}.k-over{background:#a51d1d}
+#gList .item .arr{display:block;font-size:13px;font-weight:700;opacity:.85;margin-top:4px;text-transform:none;letter-spacing:0}
+.nextCard{border-radius:22px;padding:20px 22px;display:flex;flex-direction:column;gap:14px;background:var(--green);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.nextCard.st-early{background:#4a4f57}.nextCard.st-ending{background:#0e4f24}.nextCard.st-over{background:#a51d1d}
+/* compact rows so 6–8 families fit on one screen under the Next card */
+#gList .item{min-height:0;padding:8px 12px;gap:12px;align-items:center}
+#gList .item .n{font-size:clamp(22px,2.8vw,30px);line-height:1.1}
+#gList .item .sub{display:inline;font-size:15px;margin:0 8px 0 0}
+#gList .item .wstate{display:inline;font-size:16px;margin:0 10px 0 0}
+#gList .item .tm.booked{font-size:clamp(22px,2.8vw,28px);padding:4px 10px;min-width:0;border-radius:10px}
+#gList .item .tm small{font-size:11px;margin:0}
+#gList .item .arr{font-size:11px;margin-top:1px}
+#gList .item .inBtn{min-height:48px;padding:8px 14px;font-size:clamp(16px,1.9vw,20px)}
+#gList .item .kids{margin-top:6px}
+#gList .item .k{font-size:clamp(17px,2vw,22px);padding:6px 10px}
+.nextCard{padding:16px 18px;gap:10px}
+.ncKid{padding:8px 12px;font-size:clamp(20px,2.5vw,26px)}
+.ncIn{min-height:72px;padding:12px}
+.nextTag{display:inline-block;background:var(--cream);color:var(--ink);font-size:13px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;border-radius:6px;padding:2px 8px;margin-right:10px;vertical-align:middle}
+#gList .item.isNext{outline:3px solid var(--cream);outline-offset:-3px}
+/* iPad on its side: a little tighter so 8 families fit without scrolling */
+@media (orientation:landscape) and (max-height:900px){
+  #grotto .wrap{gap:10px;padding-top:max(10px,env(safe-area-inset-top))}
+  #grotto h1{font-size:36px}
+  #grotto .brand .logo{width:54px}
+  #gList{gap:6px}
+  #gList .item{padding:5px 12px}
+  #gList .item .n{font-size:24px}
+  #gList .item .tm.booked{font-size:22px;padding:3px 10px}
+  #gList .item .inBtn{min-height:44px}
+}
+.seenTab{list-style:none;margin-top:6px}
+.seenToggle{width:100%;text-align:left;background:#22301f;color:var(--cream);border-radius:14px;padding:14px 16px;font-size:20px;font-weight:800;min-height:56px}
+#setupMsg.bad{background:#b71c1c;color:#fff;border-radius:12px;padding:12px;font-size:17px;font-weight:700}
+#codeBanner{position:fixed;left:0;right:0;top:0;z-index:12;background:#b71c1c;color:#fff;padding:14px 18px max(14px,env(safe-area-inset-top));font-size:19px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.prioTag{display:inline-block;background:#6a1b9a;color:#fff;font-size:13px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 8px;margin-right:8px;vertical-align:middle;border:2px solid #fff}
+#gList .item.prio{box-shadow:inset 8px 0 0 #b04fd8}
+.prioBtn{background:rgba(255,255,255,.1);color:var(--cream);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:800;min-height:44px;border:2px solid rgba(176,79,216,.6)}
+.prioBtn.on{background:#6a1b9a;color:#fff;border-color:#fff}
+#eList .item.prioElf{box-shadow:inset 8px 0 0 #b04fd8}
+.kidLine{display:flex;gap:8px;align-items:stretch}
+.kidLine .kid{flex:1}
+.kidRm{background:rgba(255,255,255,.1);border-radius:12px;min-width:52px;font-size:20px;font-weight:800}
+.addedTag{display:inline-block;background:var(--gold);color:var(--ink);font-size:12px;font-weight:900;text-transform:uppercase;border-radius:6px;padding:1px 6px;margin-left:8px;vertical-align:middle}
+.linkBtn{background:transparent;color:var(--gold);font-weight:800;font-size:18px;padding:10px 4px;text-align:left;min-height:44px}
+.addKid{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.addKid input{flex:1;min-width:120px}
+.listHead{list-style:none;font-size:15px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;opacity:.7;margin:8px 0 0}
+.ncTop{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.ncLabel{font-size:16px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.ncName{font-size:clamp(34px,5vw,56px);font-weight:900;line-height:1.05}
+.ncState{font-size:clamp(18px,2.4vw,24px);font-weight:800;margin-top:6px}
+.ncSlot{background:var(--gold);color:var(--ink);border-radius:16px;padding:10px 16px;text-align:center;line-height:1.05;flex:none}
+.ncSlot small{display:block;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.ncSlot b{font-size:clamp(34px,4.6vw,50px);font-weight:900;font-variant-numeric:tabular-nums}
+.ncKids{display:flex;flex-direction:column;gap:6px}
+.ncKid{background:rgba(0,0,0,.2);border-radius:12px;padding:10px 14px;font-size:clamp(22px,2.8vw,30px)}
+.ncKid b{font-weight:900}.ncKid .w{display:block;font-size:.75em;opacity:.95}
+.ncIn{background:var(--cream);color:var(--ink);font-weight:900;font-size:clamp(26px,3.6vw,38px);border-radius:18px;padding:18px;min-height:84px}
+#gList .item.seen .n{text-decoration:line-through;text-decoration-thickness:2px}
+
+/* bottom bar */
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px max(10px,env(safe-area-inset-bottom));background:rgba(20,15,12,.94);font-size:14px}
+.conn{display:flex;align-items:center;gap:8px;opacity:.85}
+.dot{width:12px;height:12px;border-radius:50%;background:#aaa;flex:none}
+.dot.ok{background:#5be37d}.dot.warn{background:#ffb020}.dot.bad{background:#ff6b5b}
+.cog{background:transparent;opacity:.6;padding:8px;font-size:14px}
+.cog.out{opacity:1;background:rgba(255,255,255,.12);border-radius:10px;padding:10px 14px;margin-left:6px;font-weight:700}
+#unlock{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center}
+#peerAlert{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px}
+.paCard{background:#b71c1c;border-radius:24px;padding:28px;width:min(560px,94vw);text-align:center;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:paIn .25s ease-out}
+.paCard h2{font-size:clamp(24px,3.6vw,36px)}
+.paCard p{font-size:20px}
+.paIcon{width:64px;height:64px;border-radius:50%;background:var(--cream);color:#b71c1c;font-size:44px;font-weight:900;line-height:64px;margin:0 auto}
+@keyframes paIn{from{transform:scale(.9);opacity:0}}
+#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--cream);color:var(--ink);font-weight:700;padding:14px 22px;border-radius:14px;z-index:8;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- one-off setup on each iPad -->
+<section id="setup" hidden>
+  <div class="card">
+    <img class="setupLogo" src="lwp-logo-320.png" alt="Lincolnshire Wildlife Park" width="150" height="150">
+    <h1>Grotto Check-in</h1>
+    <h2>Which iPad is this?</h2>
+    <div class="roles">
+      <button class="role" data-role="elf" type="button">Elf HQ<small>checks families in</small></button>
+      <button class="role" data-role="grotto" type="button">Grotto<small>sees who's here</small></button>
+    </div>
+    <p class="muted">Room code: the same code on both iPads. It also unlocks the bookings.</p>
+    <input id="room" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code">
+    <p class="hint" id="setupMsg"></p>
+    <button id="start" class="go" type="button" disabled>Start</button>
+  </div>
+</section>
+
+<!-- Elf HQ iPad -->
+<section id="elf" hidden>
+  <div class="wrap">
+    <div class="brand"><img class="logo" src="lwp-logo-160.png" srcset="lwp-logo-160.png 1x, lwp-logo-320.png 2x" alt="Lincolnshire Wildlife Park" width="72" height="72"><h1>Elf HQ check-in</h1></div>
+    <div class="tabs" role="tablist">
+      <button class="tab" data-tab="find" type="button">Find booking</button>
+      <button class="tab" data-tab="day" type="button">+ Booked on the day</button>
+      <button class="tab" data-tab="quick" type="button">Quick add</button>
+      <button class="tab dev" data-tab="dev" type="button">Dev</button>
+    </div>
+
+    <div class="panel" data-panel="find">
+      <div class="row"><input id="q" placeholder="Surname or booking number" autocapitalize="words" autocomplete="off" spellcheck="false" enterkeyhint="search"><select id="day" aria-label="Day"></select></div>
+      <p class="hint muted" id="qHint"></p>
+      <div id="results" class="list"></div>
+    </div>
+
+    <div class="panel" data-panel="day" hidden>
+      <div class="row"><input id="dFirst" class="sm" placeholder="Booker's first name" autocapitalize="words" autocomplete="off"><input id="dSurname" class="sm" placeholder="Surname" autocapitalize="words" autocomplete="off"></div>
+      <div id="dKids" class="list"></div>
+      <button class="ghost" id="dMore" type="button">+ another child</button>
+      <div class="row">
+        <button class="go green" id="dIn" type="button">Add &amp; check in</button>
+        <button class="ghost" id="dOnly" type="button">Add only (coming later)</button>
+      </div>
+      <p class="hint muted" id="dHint"></p>
+    </div>
+
+    <div class="panel" data-panel="dev" hidden>
+      <p class="hint">Test bookings for today, to try out search, the early warning and the late alert. They're marked TEST everywhere and only last for today.</p>
+      <div class="row"><input id="tFirst" class="sm" value="Test" autocomplete="off"><input id="tSurname" class="sm" placeholder="Surname, e.g. Testfamily" autocomplete="off"></div>
+      <div class="row"><label class="hint" for="tSlot" style="white-space:nowrap">Booked slot</label><input id="tSlot" class="sm" type="time" step="900"></div>
+      <div class="row"><input id="tKids" class="sm" value="Ruby 6 Unicorn, Alfie 4 Dinosaur" autocomplete="off"></div>
+      <p class="hint muted">Children: name, age, wish – separate children with commas.</p>
+      <div class="row">
+        <button class="go" id="tAdd" type="button">Add test booking</button>
+        <button class="ghost" id="tClear" type="button">Remove today’s test bookings</button>
+      </div>
+      <h2 style="margin-top:8px">Demo</h2>
+      <p class="hint">Adds 5 demo families timed around right now, to show every colour: one past its window, one in its last minutes, one in its window, one early, and one who’s already seen Santa.</p>
+      <div class="row">
+        <button class="go green" id="demoAdd" type="button">Add demo families</button>
+        <button class="ghost" id="demoClear" type="button">Remove demo families</button>
+      </div>
+      <p class="hint muted" id="tHint"></p>
+    </div>
+
+    <div class="panel" data-panel="quick" hidden>
+      <form class="row" id="addForm" autocomplete="off">
+        <input id="nameIn" placeholder="Booker's name, e.g. Sarah Smith" autocapitalize="words" spellcheck="false" enterkeyhint="send">
+        <button class="go green" type="submit">Check in</button>
+      </form>
+      <p class="hint muted">Name only, no children, ages or wishes. For when it's busy.</p>
+    </div>
+
+    <div class="head"><h2>Checked in today</h2><span class="count" id="eCount"></span></div>
+    <ul class="list" id="eList"></ul>
+  </div>
+</section>
+
+<!-- Grotto iPad -->
+<section id="grotto" hidden>
+  <div class="wrap">
+    <div class="head"><div class="brand"><img class="logo" src="lwp-logo-160.png" srcset="lwp-logo-160.png 1x, lwp-logo-320.png 2x" alt="Lincolnshire Wildlife Park" width="72" height="72"><h1>In the village</h1></div><span class="count" id="gCount"></span></div>
+    <div class="key" aria-label="Colour key"><span class="k-early">Early</span><span class="k-now">In their window</span><span class="k-ending">Last 5 min</span><span class="k-over">Window over</span></div>
+    <div id="gNext" hidden></div>
+    <ul class="list" id="gList"></ul>
+    <div class="head"><span class="muted hint">Tap a family to see the children. Press “They’re in” when they go in to Santa.</span><button class="ghost" id="hideSeen" type="button"></button></div>
+  </div>
+</section>
+
+<div id="unlock" hidden><button class="go" type="button" id="unlockBtn">Tap to start (turns on the chime)</button></div>
+<div id="toast" hidden></div>
+<div id="codeBanner" hidden role="alert">⚠ <b>Wrong room code on this iPad.</b> It doesn’t match the bookings, so it won’t link to the other iPad. Tap <b>Log out</b> and enter the right code.</div>
+<div id="lateBanner" hidden role="alert"><span id="lateTxt"></span><button id="lateOk" type="button">OK</button></div>
+<div id="peerAlert" hidden role="alertdialog" aria-labelledby="paTitle">
+  <div class="paCard">
+    <div class="paIcon">!</div>
+    <h2 id="paTitle"></h2>
+    <p id="paText"></p>
+    <button class="go" id="paOk" type="button">OK</button>
+  </div>
+</div>
+
+<div class="bar" id="bar" hidden>
+  <span class="conn"><span class="dot" id="dot"></span><span id="connTxt">Connecting…</span></span>
+  <span class="conn muted" id="bkInfo"></span>
+  <span><button class="cog" id="cog" type="button">settings</button><button class="cog out" id="logout" type="button">Log out</button></span>
+</div>
+
+<script>
+(() => {
+/* HOW IT FITS TOGETHER
+   - bookings.enc.json (next to this page on GitHub) holds the grotto bookings, locked with AES-256-GCM.
+     The key comes from the room code (PBKDF2-SHA256), so the file is useless without the code.
+     It's rebuilt from the DigiTickets + Vennersys exports with tools/build_checkin_bookings.py, like names.json for the Nice List.
+   - The iPads talk directly to each other over a WebRTC link (PeerJS's free server only introduces them),
+     so there's no message service, no daily limit and no cost. Every message is locked with the same key.
+       add {id, at, b:{f, n, ref, src, s, d}, k:[[childId, name, age, wish], ...]}   one family checked in
+       booking {...same}   booked on the day, coming later (shows up in searches)
+       del {id}  ·  seen {id, v}  ·  unbook {ids}
+   - Each iPad keeps today's messages; whenever they link up they swap the lot, so a reloaded or reconnected
+     iPad catches up. Each day starts empty by itself. */
+const SALT = 'lwp-grotto-checkin-v1', ITER = 250000;
+const $ = id => document.getElementById(id);
+const store = {get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+const params = new URLSearchParams(location.search);
+let role = params.get('role') || store.get('gc-role');
+let code = String(params.get('room') || store.get('gc-room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+let key = null, tickTimer = null;
+let hideSeen = store.get('gc-hideSeen') === '1';
+
+const pad = n => String(n).padStart(2, '0');
+const isoOf = ms => { const d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const today = () => isoOf(Date.now());
+const hhmm = ms => new Date(ms).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const fullName = b => [b && b.f, b && b.n].filter(Boolean).join(' ');
+let toastT = null;
+function toast(t){ const b = $('toast'); b.textContent = t; b.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => b.hidden = true, 2600); }
+
+/* ---------- the lock ---------- */
+async function makeKey(c){
+  const base = await crypto.subtle.importKey('raw', enc.encode(c), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt:enc.encode(SALT), iterations:ITER, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt', 'decrypt']);
+}
+async function hubOf(c){   // the grotto iPad's link name: a hash of the room code, so it can't be guessed without it
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('hub|' + SALT + '|' + c)));
+  return 'lwp-grotto-' + [...h.slice(0, 14)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function lock(obj){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, enc.encode(JSON.stringify(obj)));
+  return 'e1:' + b64(iv) + ':' + b64(ct);
+}
+async function unlock(s){
+  const [v, iv, ct] = String(s).split(':');
+  if (v !== 'e1') throw new Error('not ours');
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(iv)}, key, unb64(ct))));
+}
+
+/* ---------- bookings file ---------- */
+let bookings = [], bookingsState = 'none', bookingsUpdated = '';
+async function loadBookings(){
+  try {
+    const r = await fetch('bookings.enc.json', {cache:'no-store'});
+    if (r.status === 404){ bookingsState = 'none'; return; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const f = await r.json();
+    const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(f.iv)}, key, unb64(f.data)).catch(() => null);
+    if (!plain){ bookingsState = 'wrongcode'; bookings = []; return; }
+    const j = JSON.parse(dec.decode(plain));
+    bookings = j.bookings || []; bookingsUpdated = j.updated || ''; bookingsState = 'ok';
+  } catch(e){ if (bookingsState !== 'ok') bookingsState = 'offline'; }
+  finally { showBookingsInfo(); }
+}
+function showBookingsInfo(){
+  $('codeBanner').hidden = bookingsState !== 'wrongcode';
+  const t = {ok:'Bookings loaded' + (bookingsUpdated ? ' (updated ' + bookingsUpdated.slice(8, 10) + '/' + bookingsUpdated.slice(5, 7) + ' ' + bookingsUpdated.slice(11, 16) + ')' : ''),
+    wrongcode:'⚠ Room code doesn’t unlock the bookings', offline:'⚠ Couldn’t load bookings', none:'No bookings file yet'}[bookingsState];
+  $('bkInfo').textContent = role === 'elf' || bookingsState === 'wrongcode' ? t : '';
+  if (role === 'elf') fillDays();
+  if (role === 'elf' && !$('q').value) $('qHint').textContent = bookingsState === 'ok' ? 'Surname (2+ letters) or booking number (4+ characters). Pick another day on the right if they’ve come on a different day.'
+    : bookingsState === 'wrongcode' ? 'This room code doesn’t unlock the bookings, so search won’t work. Check the code in settings. Quick add still works.'
+    : 'Bookings aren’t loaded, so search won’t work right now. Quick add and “Booked on the day” still work.';
+}
+
+/* ---------- check-ins: each change is a small message. Each iPad keeps today's messages, and they swap them whenever they link up ---------- */
+const entries = new Map();      // id -> {id, at, b, k:[[cid,name,age,wish]], label, seen, del}
+const dayBookings = new Map();  // on-the-day bookings saved for later: id -> {at, b, k}
+let log = [];                   // today's messages, oldest first. Each has mid (unique) and ts
+const logMids = new Set();
+function apply(m){
+  if (!m || !m.id) return false;
+  if (m.e === 'booking'){ if (dayBookings.has(m.id)) return false; dayBookings.set(m.id, {at:m.at, b:m.b || {}, k:m.k || []}); return true; }
+  if (m.e === 'unbook'){ (m.ids || []).forEach(i => dayBookings.delete(i)); return true; }
+  let e = entries.get(m.id);
+  if (m.e === 'add'){
+    if (e && e.at) return false;
+    e = Object.assign(e || {seen:false, del:false}, {id:m.id, at:m.at || Date.now(), b:m.b || {}, k:(m.k || []).slice(0, 12), label:String(m.label || '').slice(0, 60)});
+    entries.set(m.id, e); return true;
+  }
+  if (!e){ e = {id:m.id, at:0, b:{}, k:[], label:'', seen:false, del:false}; entries.set(m.id, e); }
+  if (m.e === 'del'){ e.del = true; return true; }
+  if (m.e === 'seen'){ e.seen = !!m.v; return true; }
+  if (m.e === 'prio'){ e.prio = !!m.v; return true; }
+  return false;
+}
+const logKey = () => 'gc-log-' + hubId + '-' + today();
+function rebuild(){ entries.clear(); dayBookings.clear(); log.sort((a, b) => a.ts - b.ts || (a.mid < b.mid ? -1 : 1)); log.forEach(apply); }
+function saveLog(){ store.set(logKey(), JSON.stringify(log)); }
+function loadLog(){
+  try { log = JSON.parse(store.get(logKey()) || '[]'); } catch(e){ log = []; }
+  log = log.filter(m => m && m.mid && isoOf(m.ts) === today());
+  logMids.clear(); log.forEach(m => logMids.add(m.mid)); rebuild();
+  try { Object.keys(localStorage).filter(k => k.startsWith('gc-log-') && !k.endsWith(today())).forEach(k => localStorage.removeItem(k)); } catch(e){}   // yesterday's lists go
+}
+function record(m){   // true if it's new to this iPad
+  if (!m || !m.mid || logMids.has(m.mid) || isoOf(m.ts) !== today()) return false;
+  logMids.add(m.mid);
+  const late = log.length && m.ts < log[log.length - 1].ts;
+  log.push(m); saveLog();
+  if (late) rebuild(); else apply(m);
+  return true;
+}
+const current = () => [...entries.values()].filter(e => e.at && !e.del && isoOf(e.at) === today()).sort((a, b) => a.at - b.at);
+const checkedChildIds = () => new Set(current().flatMap(e => e.k.map(k => k[0])));
+const entryTitle = e => (e.b && e.b.src === 'TEST' ? '[TEST] ' : '') + (fullName(e.b) || e.label || e.k.map(k => String(k[1]).split(/[\s.,]+/)[0]).join(' & ') || 'Family');
+
+/* ---------- the direct link (WebRTC through PeerJS) ----------
+   The grotto iPad is the hub: it registers a fixed name made from a hash of the room code. Elf HQ iPads dial it.
+   PeerJS's free server only introduces them; after that they talk straight to each other, so nothing is counted or limited.
+   Everything sent over the link is still locked with the room code, so anyone without it gets nothing readable. */
+const PEER_OPTS = {debug:0, config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}, {urls:'stun:stun1.l.google.com:19302'}]}};
+{ const ph = params.get('peerhost'); if (ph){ const [h, p] = ph.split(':'); Object.assign(PEER_OPTS, {host:h, port:+p || 9000, path:'/', secure:false}); } }   // for testing only
+let peer = null, hubId = '', linkTimer = null, lastDial = 0, awayBody = null, awaySent = false, stopping = false;
+const links = new Map();   // remote peer id -> {c, role, heard}
+const otherName = () => role === 'elf' ? 'Grotto iPad' : 'Elf HQ iPad';
+function setConn(ok, txt){ $('dot').className = 'dot ' + (ok === true ? 'ok' : ok === 'warn' ? 'warn' : 'bad'); $('connTxt').textContent = txt; }
+function linkedCount(){ let n = 0; links.forEach(L => { if (L.c.open && L.role && L.role !== role) n++; }); return n; }
+function showLink(){
+  if (!peer || peer.destroyed) return setConn(false, 'Not connected');
+  const n = linkedCount();
+  if (n) setConn(true, role === 'elf' ? 'Linked to the Grotto iPad' : 'Linked to ' + (n === 1 ? 'Elf HQ' : n + ' Elf HQ iPads'));
+  else if (peer.disconnected) setConn(false, 'No internet – check-ins are kept here and sent when it’s back');
+  else setConn('warn', role === 'elf' ? 'Looking for the Grotto iPad… (check-ins are kept here meanwhile)' : 'Waiting for Elf HQ to connect');
+}
+function peerAlert(title, text){ $('paTitle').textContent = title; $('paText').textContent = text; $('peerAlert').hidden = false; }
+$('paOk').onclick = () => $('peerAlert').hidden = true;
+
+async function sendTo(L, obj){ try { if (L.c.open) L.c.send(await lock(obj)); } catch(e){} }
+async function broadcast(obj, except){
+  const body = await lock(obj); let n = 0;
+  links.forEach((L, id) => { if (id !== except && L.c.open){ try { L.c.send(body); n++; } catch(e){} } });
+  return n;
+}
+async function sendLog(L, list){ for (let i = 0; i < list.length; i += 40) await sendTo(L, {t:'sync', log:list.slice(i, i + 40)}); }   // in small batches
+
+function wire(c){
+  c.on('open', async () => {
+    links.set(c.peer, {c, role:null, heard:Date.now()});   // (replaces any older link to the same iPad)
+    const L = links.get(c.peer);
+    await sendTo(L, {t:'hello', from:role});
+    await sendLog(L, log);   // everything this iPad has for today; the other side keeps what it hasn't got
+    showLink();
+  });
+  c.on('data', async d => {
+    let m; try { m = await unlock(d); } catch(e){ return; }   // not locked with our room code: ignore
+    const L = links.get(c.peer) || {c, role:null, heard:0}; links.set(c.peer, L);
+    L.heard = Date.now();
+    if (m.from) L.role = m.from;
+    if (m.t === 'ka') return;
+    if (m.t === 'hello'){ $('peerAlert').hidden = true; showLink(); return; }
+    if (m.t === 'sync' || m.t === 'msg'){
+      const list = m.t === 'sync' ? (m.log || []) : [m.m];
+      const fresh = list.filter(x => record(x));
+      if (!fresh.length) return;
+      scheduleRender();
+      if (fresh.some(x => x.e === 'add')) chime();
+      if (role === 'grotto') broadcast({t:'sync', log:fresh}, c.peer);   // pass on to any other Elf HQ iPads
+      return;
+    }
+    if (m.t === 'bye' || m.t === 'away'){ try { c.close(); } catch(e){} links.delete(c.peer); lastDial = 0; showLink(); setTimeout(dial, 1500); }
+    if ((m.t === 'bye' || m.t === 'away') && L.role !== role){
+      if (m.t === 'away') peerAlert('The ' + otherName() + ' has been closed', 'The app was closed, or the iPad was locked or switched to another app. Open the check-in app on it again.');
+      else peerAlert('The ' + otherName() + ' has logged out', 'It won’t ' + (role === 'elf' ? 'see new check-ins' : 'send any check-ins') + ' until someone logs it back in with the room code.');
+    }
+  });
+  const gone = () => { if (links.get(c.peer) && links.get(c.peer).c === c) links.delete(c.peer); showLink(); };
+  c.on('close', gone); c.on('error', gone);
+}
+function dial(){   // Elf HQ: (re)connect to the grotto if we're not linked
+  if (role !== 'elf' || !peer || peer.destroyed || peer.disconnected || !peer.open) return;
+  for (const L of links.values()) if (L.c.open) return;
+  if (Date.now() - lastDial < 6000) return;   // give the last attempt time to connect
+  lastDial = Date.now();
+  wire(peer.connect(hubId, {reliable:true}));
+}
+function startPeer(){
+  if (peer && !peer.destroyed) return;
+  if (!window.Peer){ setConn(false, 'Couldn’t load the link – check the internet and reopen the app'); return; }
+  peer = role === 'grotto' ? new Peer(hubId, PEER_OPTS) : new Peer(PEER_OPTS);
+  peer.on('open', () => { showLink(); dial(); });
+  peer.on('connection', c => wire(c));
+  peer.on('disconnected', () => { showLink(); if (!stopping) setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch(e){} }, 3000); });
+  peer.on('error', err => {
+    const t = err && err.type;
+    if (t === 'unavailable-id'){   // another grotto iPad (or this one's last session) still holds the name
+      setConn(false, 'Another Grotto iPad is open with this room code – retrying…');
+      try { peer.destroy(); } catch(e){} peer = null; if (!stopping) setTimeout(startPeer, 8000); return;
+    }
+    if (t === 'peer-unavailable'){ showLink(); return; }   // grotto not open yet; dial() tries again
+    if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed'){ showLink(); return; }
+    if (t === 'browser-incompatible'){ setConn(false, 'This browser can’t do the direct link – use Safari'); return; }
+    showLink();
+  });
+}
+function stopPeer(){
+  stopping = true; clearInterval(linkTimer);
+  try { peer && peer.destroy(); } catch(e){}
+  peer = null; links.clear(); stopping = false;
+}
+
+async function send(m){
+  m.mid = newId(); m.ts = Date.now();
+  record(m); scheduleRender();
+  const n = await broadcast({t:'msg', m, from:role});
+  showLink();
+  if (!n && role === 'elf') toast('Saved – it’ll go to the grotto as soon as they’re linked');
+  return true;
+}
+// A ready-locked "going away" message, so it can go the instant the app is closed (there's no time to lock one then)
+async function prepAway(){ if (key) try { awayBody = await lock({t:'away', from:role}); } catch(e){} }
+function sendAway(){
+  if (!awayBody || awaySent) return;
+  awaySent = true;
+  links.forEach(L => { try { if (L.c.open) L.c.send(awayBody); } catch(e){} });
+}
+window.addEventListener('pagehide', sendAway);
+document.addEventListener('visibilitychange', () => { if (document.hidden && key && $('setup').hidden) sendAway(); });
+async function sendBye(){ if (key) await broadcast({t:'bye', from:role}); }
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const checkIn = (b, k, label) => send({e:'add', id:newId(), at:Date.now(), b:b || {}, k:k || [], label:label || ''});
+
+/* ---------- Elf HQ ---------- */
+function showTab(t){
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t);
+  if (t === 'dev'){ if (!$('tSlot').value){ const n = new Date(Date.now() + 30 * 60000); $('tSlot').value = pad(n.getHours()) + ':' + pad(Math.floor(n.getMinutes() / 15) * 15); } return; }
+  if (t === 'find') $('q').focus(); else if (t === 'day'){ if (!$('dKids').children.length) addKidRow(); $('dFirst').focus(); } else $('nameIn').focus();
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+let lastResults = [];
+const dayLabel = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'}); };
+let pickedDay = '';
+const selDay = () => pickedDay || today();
+function fillDays(){
+  const t = today(), days = [...new Set([t, ...bookings.map(b => b.d)])].sort();
+  const sel = $('day'), keep = selDay();
+  sel.replaceChildren(...days.map(d => { const o = el('option', '', (d === t ? 'Today · ' : '') + dayLabel(d)); o.value = d; return o; }));
+  sel.value = days.includes(keep) ? keep : t;
+  sel.classList.toggle('other', sel.value !== t);
+}
+$('day').onchange = () => {
+  pickedDay = $('day').value === today() ? '' : $('day').value;
+  $('day').classList.toggle('other', !!pickedDay);
+  lastResults = search($('q').value); picked.clear(); renderResults(); $('q').focus();
+};
+function search(q){
+  const nq = norm(q), d = selDay();
+  if (nq.length < 2) return [];
+  const pool = bookings.filter(b => b.d === d).map(b => ({key:b.src + '|' + (b.ref || b.n + b.s), b:{f:b.f, n:b.n, ref:b.ref, src:b.src, s:b.s, d:b.d}, k:b.k}))
+    .concat([...dayBookings.entries()].filter(([, v]) => d === today() && isoOf(v.at) === d).map(([id, v]) => ({key:'day|' + id, b:v.b, k:v.k})));
+  return pool.filter(x => { const ns = norm(x.b.n), nr = norm(x.b.ref); return (ns && ns.includes(nq)) || (nq.length >= 4 && nr && nr.includes(nq)); })
+    .sort((a, c) => (norm(c.b.n).startsWith(nq) - norm(a.b.n).startsWith(nq)) || String(a.b.n).localeCompare(c.b.n) || String(a.b.s || '').localeCompare(c.b.s || ''))
+    .slice(0, 20);
+}
+$('q').oninput = () => { lastResults = search($('q').value); picked.clear(); renderResults(); };
+const picked = new Map(), extraKids = new Map(), removedKids = new Map();
+let addingTo = null;
+// minutes until their slot starts, only when looking at today's bookings (another day isn't "early", it's a different day)
+function minsEarly(slot){
+  if (pickedDay || !/^\d{1,2}:\d{2}$/.test(slot || '')) return 0;
+  const [h, m] = slot.split(':').map(Number), now = new Date();
+  return (h * 60 + m) - (now.getHours() * 60 + now.getMinutes());
+}
+const fmtEarly = m => m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60 ? (m % 60) + 'm' : '').trim() : m + ' min';
+function renderResults(){
+  const q = $('q').value.trim();
+  const when = pickedDay ? ' on ' + dayLabel(pickedDay) : ' today';
+  if (q && norm(q).length >= 2 && bookingsState === 'ok') $('qHint').textContent = (lastResults.length ? lastResults.length + (lastResults.length === 1 ? ' booking' : ' bookings') + when
+    : 'No bookings' + when + ' for “' + q + '”. Check the spelling or booking number, or try another day.') + (pickedDay ? ' (not today – checking them in puts them on today’s list)' : '');
+  else if (!q) showBookingsInfo();
+  const done = checkedChildIds();
+  $('results').replaceChildren(...lastResults.map(x => {
+    const card = el('div', 'bk');
+    const top = el('div', 'bkTop'); top.appendChild(el('h3', '', fullName(x.b) || 'No name on booking'));
+    if (x.b.s){ const e15 = minsEarly(x.b.s) > 15; const sb = el('div', 'slotBadge' + (e15 ? ' early' : '')); sb.appendChild(el('small', '', e15 ? 'Booked · early' : 'Booked')); sb.appendChild(el('b', '', x.b.s)); top.appendChild(sb); }
+    card.appendChild(top);
+    const meta = el('div', 'meta');
+    const early = minsEarly(x.b.s);
+    if (early > 15) meta.appendChild(el('span', 'early', fmtEarly(early) + ' early'));   // the slot itself is in the big badge
+    const rest = [x.b.ref && 'Booking ' + x.b.ref, x.b.src].filter(Boolean).join(' · ');
+    if (rest) meta.appendChild(document.createTextNode((early > 15 ? ' · ' : '') + rest));
+    card.appendChild(meta);
+    // children added at the desk, and booked children taken off, for this booking (until it's checked in)
+    if (!extraKids.has(x.key)) extraKids.set(x.key, []);
+    if (!removedKids.has(x.key)) removedKids.set(x.key, new Set());
+    const extras = extraKids.get(x.key), removed = removedKids.get(x.key);
+    const kids = x.k.filter(k => !removed.has(k[0])).concat(extras);
+    if (!picked.has(x.key)) picked.set(x.key, new Set(kids.filter(k => !done.has(k[0])).map(k => k[0])));
+    const set = picked.get(x.key);
+    kids.forEach(k => {
+      const isDone = done.has(k[0]), isExtra = extras.includes(k); if (isDone) set.delete(k[0]);
+      const line = el('div', 'kidLine');
+      const row = el('button', 'kid' + (set.has(k[0]) ? ' on' : '') + (isDone ? ' done' : '')); row.type = 'button'; row.disabled = isDone;
+      row.appendChild(el('span', 'box'));
+      const t = el('span'); t.appendChild(el('span', 'kn', k[1] + (k[2] ? ' (' + k[2] + ')' : '')));
+      if (isExtra) t.appendChild(el('span', 'addedTag', 'added'));
+      t.appendChild(el('span', 'kw', isDone ? ' – already checked in' : ' – ' + (k[3] || 'NA'))); row.appendChild(t);
+      row.onclick = () => { set.has(k[0]) ? set.delete(k[0]) : set.add(k[0]); renderResults(); };
+      line.appendChild(row);
+      if (!isDone){
+        const rm = el('button', 'kidRm', '✕'); rm.type = 'button'; rm.setAttribute('aria-label', 'Take ' + k[1] + ' off this booking');
+        rm.onclick = () => { set.delete(k[0]); if (isExtra) extras.splice(extras.indexOf(k), 1); else removed.add(k[0]); renderResults(); };
+        line.appendChild(rm);
+      }
+      card.appendChild(line);
+    });
+    if (removed.size){
+      const back = el('button', 'linkBtn', removed.size + (removed.size === 1 ? ' child' : ' children') + ' taken off – put back'); back.type = 'button';
+      back.onclick = () => { removed.forEach(id => set.add(id)); removed.clear(); renderResults(); };
+      card.appendChild(back);
+    }
+    // + Add a child
+    const addBox = el('div', 'addKid');
+    if (addingTo === x.key){
+      const n1 = el('input', 'sm'); n1.placeholder = 'Child’s first name'; n1.autocapitalize = 'words'; n1.autocomplete = 'off';
+      const a1 = el('input', 'sm'); a1.placeholder = 'Age'; a1.maxLength = 12; a1.style.maxWidth = '90px';
+      const w1 = el('input', 'sm'); w1.placeholder = 'Wish (optional)'; w1.autocomplete = 'off';
+      const ok = el('button', 'go', 'Add'); ok.type = 'button';
+      const cancel = el('button', 'ghost', 'Cancel'); cancel.type = 'button';
+      ok.onclick = () => {
+        const nm = n1.value.trim(); if (!nm){ n1.focus(); return; }
+        const k = [newId(), nm, a1.value.trim(), w1.value.trim() || 'NA'];
+        extras.push(k); set.add(k[0]); addingTo = null; renderResults();
+      };
+      cancel.onclick = () => { addingTo = null; renderResults(); };
+      [n1, a1, w1].forEach(i => i.onkeydown = ev => { if (ev.key === 'Enter') ok.click(); });
+      addBox.append(n1, a1, w1, ok, cancel);
+      setTimeout(() => n1.focus(), 0);
+    } else {
+      const add = el('button', 'linkBtn', '+ Add a child'); add.type = 'button';
+      add.onclick = () => { addingTo = x.key; renderResults(); };
+      addBox.appendChild(add);
+    }
+    card.appendChild(addBox);
+    const n = set.size;
+    const go = el('button', 'go green', n ? 'Check in ' + (n === 1 ? '1 child' : n + ' children') : (kids.length && kids.every(k => done.has(k[0])) ? 'All checked in' : 'Pick a child'));
+    go.type = 'button'; go.disabled = !n;
+    go.onclick = async () => {
+      go.disabled = true;
+      await checkIn(x.b, kids.filter(k => set.has(k[0])));
+      extraKids.delete(x.key); removedKids.delete(x.key);
+      toast('Checked in: ' + (fullName(x.b) || 'family'));
+      picked.clear(); $('q').value = ''; lastResults = []; renderResults(); $('q').focus();
+    };
+    card.appendChild(go);
+    return card;
+  }));
+}
+
+function addKidRow(){
+  const r = el('div', 'kidRow');
+  const n = el('input', 'sm'); n.placeholder = 'Child’s first name'; n.autocapitalize = 'words'; n.autocomplete = 'off';
+  const a = el('input', 'sm'); a.placeholder = 'Age'; a.maxLength = 12;
+  const w = el('input', 'sm'); w.placeholder = 'Wish (optional)'; w.autocomplete = 'off';
+  const x = el('button', 'rm', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Remove this child');
+  x.onclick = () => { r.remove(); if (!$('dKids').children.length) addKidRow(); };
+  r.append(n, a, w, x); $('dKids').appendChild(r); return n;
+}
+$('dMore').onclick = () => addKidRow().focus();
+async function saveDay(andIn){
+  const b = {f:$('dFirst').value.trim(), n:$('dSurname').value.trim(), src:'On the day'};
+  const k = [...$('dKids').children].map(r => [...r.querySelectorAll('input')].map(i => i.value.trim())).filter(v => v[0]).map(v => [newId(), v[0], v[1], v[2] || 'NA']);
+  if (!b.n){ $('dHint').textContent = 'Add the booker’s surname.'; $('dSurname').focus(); return; }
+  if (!k.length){ $('dHint').textContent = 'Add at least one child’s name.'; return; }
+  $('dHint').textContent = '';
+  if (andIn){ await checkIn(b, k); toast('Checked in: ' + fullName(b)); }
+  else { await send({e:'booking', id:newId(), at:Date.now(), b, k}); toast('Saved. Search “' + b.n + '” when they arrive.'); }
+  $('dFirst').value = ''; $('dSurname').value = ''; $('dKids').replaceChildren(); addKidRow();
+}
+// ---- Dev: temporary test bookings ----
+$('tAdd').onclick = async () => {
+  const sur = $('tSurname').value.trim() || 'Testfamily', slot = $('tSlot').value;
+  if (!/^\d{2}:\d{2}$/.test(slot)){ $('tHint').textContent = 'Pick a booked slot time.'; return; }
+  const k = $('tKids').value.split(',').map(x => x.trim()).filter(Boolean).map(x => {
+    const m = x.match(/^(\S+)\s*(\d+)?\s*(.*)$/) || [];
+    return [newId(), m[1] || x, m[2] || '', (m[3] || '').trim() || 'NA'];
+  });
+  if (!k.length){ $('tHint').textContent = 'Add at least one child.'; return; }
+  const ref = 'TEST-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+  const b = {f:$('tFirst').value.trim(), n:sur, s:slot, d:today(), src:'TEST', ref};
+  await send({e:'booking', id:newId(), at:Date.now(), b, k});
+  $('tHint').textContent = 'Added ' + fullName(b) + ', slot ' + slot + ', booking ' + ref + '. Search “' + sur + '” on Find booking.';
+};
+// ---- Demo: six families timed around the current clock ----
+const slotAt = offMin => { const d = new Date(Date.now() + offMin * 60000); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+$('demoAdd').onclick = async () => {
+  if ([...entries.values()].some(e => !e.del && e.b && e.b.src === 'DEMO' && isoOf(e.at) === today()) && !confirm('There are demo families already. Add another set?')) return;
+  const demo = [
+    {f:'Sarah', n:'Snowden', off:-25, k:[['Ruby', '6', 'A unicorn'], ['Alfie', '4', 'Dinosaurs']]},                      // window over
+    {f:'Tom',   n:'Holly',   off:-12, k:[['Mia', '5', 'Paw Patrol tower']]},                                             // last 5 minutes
+    {f:'Priya', n:'Ivy',     off:-4,  k:[['Arjun', '7', 'Lego'], ['Leela', '3', 'A teddy']]},                             // in their window
+    {f:'Dan',   n:'Frost',   off:22,  k:[['Oscar', '8', 'A football']]},                                                  // early
+    {f:'Emma',  n:'Tinsel',  off:-30, k:[['Isla', '6', 'A scooter']], seen:true}                                         // already seen Santa
+  ];
+  for (const d of demo){
+    const b = {f:d.f, n:d.n, s:slotAt(d.off), d:today(), src:'DEMO', ref:'DEMO-' + d.n.toUpperCase()};
+    const k = d.k.map(x => [newId(), x[0], x[1], x[2]]);
+    const id = newId();
+    await send({e:'add', id, at:Date.now(), b, k, label:''});
+    if (d.seen) await send({e:'seen', id, v:true});
+  }
+  toast('Demo families added – have a look at the grotto iPad');
+  $('tHint').textContent = 'Added 5 demo families.';
+};
+$('demoClear').onclick = async () => {
+  const ids = [...entries.values()].filter(e => !e.del && e.b && e.b.src === 'DEMO').map(e => e.id);
+  const bk = [...dayBookings.entries()].filter(([, v]) => v.b && v.b.src === 'DEMO').map(([i]) => i);
+  if (!ids.length && !bk.length){ $('tHint').textContent = 'No demo families to remove.'; return; }
+  if (!confirm('Remove all demo families from both iPads?')) return;
+  for (const id of ids) await send({e:'del', id});
+  if (bk.length) await send({e:'unbook', id:newId(), ids:bk});
+  $('tHint').textContent = 'Demo families removed.';
+};
+$('tClear').onclick = () => {
+  const ids = [...dayBookings.entries()].filter(([, v]) => v.b && v.b.src === 'TEST').map(([i]) => i);
+  if (!ids.length){ $('tHint').textContent = 'No test bookings to remove.'; return; }
+  if (!confirm('Remove ' + ids.length + ' test booking(s)? Anyone already checked in from them stays on the lists – use Remove there.')) return;
+  send({e:'unbook', id:newId(), ids}); $('tHint').textContent = 'Removed ' + ids.length + ' test booking(s).';
+};
+$('dIn').onclick = () => saveDay(true);
+$('dOnly').onclick = () => saveDay(false);
+
+$('addForm').onsubmit = ev => {
+  ev.preventDefault();
+  const n = $('nameIn').value.trim().replace(/\s+/g, ' ');
+  if (!n) return;
+  checkIn({}, [], n); toast('Checked in: ' + n);
+  $('nameIn').value = ''; $('nameIn').focus();
+};
+
+/* ---------- drawing ---------- */
+let renderQueued = false;
+function scheduleRender(){ if (!renderQueued){ renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); } }
+/* lateness: minutes after their booked slot that they checked in (only when they came on the day they booked) */
+const LATE_MIN = 15;
+function minsLate(e){
+  const slot = e.b && e.b.s;
+  if (!slot || !/^\d{1,2}:\d{2}$/.test(slot) || (e.b.d && e.b.d !== isoOf(e.at))) return null;
+  const [h, m] = slot.split(':').map(Number), t = new Date(e.at);
+  return (t.getHours() * 60 + t.getMinutes()) - (h * 60 + m);
+}
+const fmtMins = m => m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + ' min';
+// still waiting after their booked window (slot + 15 min) has ended, today? minutes past the end, else 0
+const SLOT_MIN = 15;
+function overdue(e){
+  const slot = e.b && e.b.s;
+  if (e.seen || !slot || !/^\d{1,2}:\d{2}$/.test(slot) || (e.b.d && e.b.d !== today()) || isoOf(e.at) !== today()) return 0;
+  const [h, m] = slot.split(':').map(Number), now = new Date();
+  return Math.max(0, (now.getHours() * 60 + now.getMinutes()) - (h * 60 + m + SLOT_MIN));   // counted from the end of their window
+}
+// Where a waiting family is in their 15-minute window right now (only for today's slots):
+//   early (window not started) · now (in it) · ending (last 5 min) · over (window ended) · null (no slot / gone in / another day)
+function windowState(e){
+  const slot = e.b && e.b.s;
+  if (e.seen || !slot || !/^\d{1,2}:\d{2}$/.test(slot) || (e.b.d && e.b.d !== today()) || isoOf(e.at) !== today()) return null;
+  const [h, m] = slot.split(':').map(Number), now = new Date();
+  const mins = (now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60) - (h * 60 + m);   // minutes since their window opened
+  if (mins < 0) return {st:'early', txt:'Starts ' + slot};
+  if (mins < SLOT_MIN - 5) return {st:'now', txt:Math.ceil(SLOT_MIN - mins) + ' min left'};
+  if (mins < SLOT_MIN) return {st:'ending', txt:Math.ceil(SLOT_MIN - mins) + ' min left!'};
+  return {st:'over', txt:fmtMins(Math.max(1, Math.floor(mins - SLOT_MIN))) + ' over'};
+}
+// Who should go in next: waiting families in slot order (earliest window first), then by arrival; no-slot families after
+function goingInOrder(list){
+  const key = e => (windowState(e) ? e.b.s.padStart(5, '0') : '99:99');
+  return list.filter(e => !e.seen).sort((a, b) => key(a).localeCompare(key(b)) || a.at - b.at);   // priority is flagged, but doesn't change the order
+}
+let timeMode = store.get('gc-timeView') === 'in' ? 'in' : 'booked';   // Booked slot unless this iPad was switched to Time checked in
+function showTimeMode(){ document.querySelectorAll('[data-time]').forEach(b => b.classList.toggle('on', b.dataset.time === timeMode)); }
+document.querySelectorAll('[data-time]').forEach(b => b.onclick = () => { timeMode = b.dataset.time; store.set('gc-timeView', timeMode); showTimeMode(); render(); });
+function timeCell(e){
+  const c = el('span', 'tm');
+  if (timeMode === 'booked'){
+    const over = overdue(e);
+    c.className = 'tm booked' + (e.b && e.b.s ? '' : ' none') + (over > 0 ? ' over' : '');
+    c.appendChild(el('small', '', over > 0 ? 'Window ended ' + fmtMins(over) + ' ago' : 'Booked'));
+    c.appendChild(document.createTextNode(e.b && e.b.s ? e.b.s : '—'));
+  }
+  else { c.appendChild(el('small', '', 'Checked in')); c.appendChild(document.createTextNode(hhmm(e.at))); }
+  return c;
+}
+function lateAlert(e, late){
+  $('lateTxt').textContent = '⏰ Late arrival: ' + entryTitle(e) + ' – booked ' + e.b.s + ', checked in ' + hhmm(e.at) + ' (' + fmtMins(late) + ' late)';
+  $('lateBanner').hidden = false;   // stays up until someone taps OK, so it isn't missed
+}
+$('lateOk').onclick = () => $('lateBanner').hidden = true;
+const open = new Set();
+function grottoLi(e){
+  const item = el('li', 'item'); item.dataset.id = e.id;
+  const who = el('span', 'who');
+  who.appendChild(el('span', 'n', entryTitle(e)));
+  if (open.has(e.id)){
+    if (e.k.length){
+      const box = el('span', 'kids');
+      e.k.forEach(k => {
+        const row = el('span', 'k'); row.appendChild(el('b', '', k[1]));
+        if (k[2]) row.appendChild(el('span', 'age', ', ' + k[2]));
+        row.appendChild(el('span', 'wish', 'Wants: ' + (k[3] || 'NA')));
+        box.appendChild(row);
+      });
+      who.appendChild(box);
+    } else who.appendChild(el('span', 'sub', 'No booking details (checked in by name only)'));
+  } else if (e.k.length) who.appendChild(el('span', 'sub', (e.k.length === 1 ? '1 child' : e.k.length + ' children') + ' · tap'));
+  const w = windowState(e);
+  if (w){ item.classList.add('st-' + w.st); const st = el('span', 'wstate', w.txt); const sub = who.querySelector('.sub'); sub ? who.insertBefore(st, sub) : who.appendChild(st); }
+  if (e.prio && !e.seen){ item.classList.add('prio'); who.prepend(el('span', 'prioTag', '⭐ Priority')); }
+  item.appendChild(who);
+  const tc = el('span', 'tm booked' + (e.b && e.b.s ? '' : ' none'));
+  tc.appendChild(el('small', '', e.b && e.b.s ? 'Booked' : 'No slot'));
+  tc.appendChild(document.createTextNode(e.b && e.b.s ? e.b.s : '—'));
+  tc.appendChild(el('span', 'arr', 'arrived ' + hhmm(e.at)));
+  item.appendChild(tc);
+  const b = el('button', 'inBtn', e.seen ? 'Undo' : 'They’re in'); b.type = 'button';
+  b.onclick = ev => { ev.stopPropagation(); send({e:'seen', id:e.id, v:!e.seen}); };
+  item.appendChild(b);
+  item.onclick = () => { open.has(e.id) ? open.delete(e.id) : open.add(e.id); render(); };
+  return item;
+}
+let nextId = null;
+function nextCard(e){
+  const box = $('gNext');
+  if (!e){ box.hidden = true; box.replaceChildren(); return; }
+  const w = windowState(e);
+  box.hidden = false; box.className = 'nextCard' + (w ? ' st-' + w.st : '');
+  const top = el('div', 'ncTop');
+  const left = el('div', 'ncWho');
+  left.appendChild(el('div', 'ncLabel', 'Next in'));
+  left.appendChild(el('div', 'ncName', entryTitle(e)));
+  if (w) left.appendChild(el('div', 'ncState', w.txt));
+  top.appendChild(left);
+  if (e.b && e.b.s){ const sb = el('div', 'ncSlot'); sb.appendChild(el('small', '', 'Booked')); sb.appendChild(el('b', '', e.b.s)); top.appendChild(sb); }
+  box.replaceChildren(top);
+  if (e.k.length){
+    const kids = el('div', 'ncKids');
+    e.k.forEach(k => { const r = el('div', 'ncKid'); r.appendChild(el('b', '', k[1])); if (k[2]) r.appendChild(el('span', '', ', ' + k[2])); r.appendChild(el('span', 'w', 'Wants: ' + (k[3] || 'NA'))); kids.appendChild(r); });
+    box.appendChild(kids);
+  }
+  const b = el('button', 'ncIn', 'They’re in'); b.type = 'button';
+  b.onclick = () => send({e:'seen', id:e.id, v:true});
+  box.appendChild(b);
+}
+let known = null, seenOpen = false, prioKnown = new Set();
+function render(){
+  const list = current();
+  if (role === 'elf'){
+    const waitingE = list.filter(e => !e.seen), seenE = list.filter(e => e.seen);
+    $('eCount').textContent = waitingE.length + ' waiting · ' + seenE.length + ' seen Santa';
+    const row = e => {
+      const item = el('li', 'item');
+      const who = el('span', 'who'); who.appendChild(el('span', 'n', entryTitle(e)));
+      e.k.forEach(k => who.appendChild(el('span', 'extra', k[1] + (k[2] ? ' (' + k[2] + ')' : '') + ' – ' + (k[3] || 'NA'))));
+      item.appendChild(who); item.appendChild(el('span', 'tm', hhmm(e.at)));
+      const side = el('span', 'side');
+      side.appendChild(el('span', 'status ' + (e.seen ? 'seen' : 'waiting'), e.seen ? '✓ Seen Santa' : '⏳ Waiting'));
+      if (!e.seen){
+        const pb = el('button', 'prioBtn' + (e.prio ? ' on' : ''), e.prio ? '⭐ Priority' : '☆ Priority'); pb.type = 'button';
+        pb.onclick = () => send({e:'prio', id:e.id, v:!e.prio});   // one tap on, one tap off
+        side.appendChild(pb);
+      }
+      const x = el('button', 'x', 'Remove'); x.type = 'button';
+      x.onclick = () => { if (confirm('Remove ' + entryTitle(e) + ' from the grotto list?')) send({e:'del', id:e.id}); };
+      side.appendChild(x); item.appendChild(side);
+      if (e.prio && !e.seen) item.classList.add('prioElf');
+      if (e.seen) item.classList.add('doneElf');
+      return item;
+    };
+    const items = waitingE.slice().reverse().map(row);   // newest at the top
+    if (!waitingE.length) items.push(el('li', 'empty', list.length ? 'Nobody waiting – everyone has seen Santa' : 'Nobody checked in yet today'));
+    // families who've seen Santa fold away into one tab, closed unless someone opens it
+    if (seenE.length){
+      const tab = el('li', 'seenTab'); const btn = el('button', 'seenToggle', (seenOpen ? '▾ ' : '▸ ') + '✓ Seen Santa · ' + seenE.length + (seenE.length === 1 ? ' family' : ' families'));
+      btn.type = 'button'; btn.onclick = () => { seenOpen = !seenOpen; render(); };
+      tab.appendChild(btn); items.push(tab);
+      if (seenOpen) seenE.slice().reverse().forEach(e => items.push(row(e)));
+    }
+    $('eList').replaceChildren(...items);
+    if (lastResults.length && !addingTo) renderResults();   // don't redraw under someone typing a new child's details
+  } else if (role === 'grotto'){
+    const waiting = list.filter(e => !e.seen).length;
+    $('gCount').textContent = waiting + (waiting === 1 ? ' family' : ' families') + ' waiting · ' + (list.length - waiting) + ' gone in';
+    $('hideSeen').textContent = hideSeen ? 'Show families who’ve gone in' : 'Hide families who’ve gone in';
+    const queue = goingInOrder(list);   // waiting families, the order they should go in
+    nextCard(null);
+    const gone = list.filter(e => e.seen).sort((a, b) => b.at - a.at);
+    const rows = queue.concat(hideSeen ? [] : gone);
+    const items = rows.map((e, i) => {
+      const item = grottoLi(e); if (e.seen) item.classList.add('seen');
+      if (i === 0 && !e.seen){ item.classList.add('isNext'); item.querySelector('.who').prepend(el('span', 'nextTag', 'Next')); }
+      if (known && !known.has(e.id)) item.classList.add('flash');
+      if (e.prio && !e.seen && !prioKnown.has(e.id)){ item.classList.add('flash'); if (known) toast('⭐ ' + entryTitle(e) + ' flagged as priority by Elf HQ'); }
+      return item;
+    });
+    prioKnown = new Set(list.filter(e => e.prio).map(e => e.id));
+    if (gone.length && !hideSeen && queue.length) items.splice(queue.length, 0, el('li', 'listHead', 'Gone in'));
+    $('gList').replaceChildren(...(items.length || queue.length ? items : [el('li', 'empty', list.length ? 'Everyone has gone in to Santa' : 'Nobody checked in yet today')]));
+    known = new Set(list.map(e => e.id));
+  }
+}
+$('hideSeen').onclick = () => { hideSeen = !hideSeen; store.set('gc-hideSeen', hideSeen ? '1' : '0'); render(); };
+
+/* ---------- chime on the grotto iPad (iPads need one tap first) ---------- */
+let ac = null;
+function chime(){
+  if (role !== 'grotto' || !ac) return;
+  const now = ac.currentTime;
+  [988, 1319].forEach((f, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, now + i * .14); g.gain.linearRampToValueAtTime(.2, now + i * .14 + .02); g.gain.exponentialRampToValueAtTime(.001, now + i * .14 + .8);
+    o.connect(g).connect(ac.destination); o.start(now + i * .14); o.stop(now + i * .14 + .9);
+  });
+}
+$('unlockBtn').onclick = () => { try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch(e){} $('unlock').hidden = true; wake(); };
+
+async function wake(){ try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch(e){} }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !key || !$('setup').hidden) return;
+  awaySent = false; wake(); loadBookings(); prepAway();
+  // coming back from sleep: the link may have died while the iPad was put away, so check and re-link
+  if (!peer || peer.destroyed) startPeer();
+  else if (peer.disconnected) try { peer.reconnect(); } catch(e){}
+  links.forEach((L, id) => { if (Date.now() - L.heard > 30000){ try { L.c.close(); } catch(e){} links.delete(id); } });
+  links.forEach(L => sendTo(L, {t:'hello', from:role}));
+  dial(); showLink();
+});
+
+/* ---------- setup ---------- */
+function showSetup(msg){
+  ['elf','grotto','bar'].forEach(id => $(id).hidden = true);
+  $('setup').hidden = false;
+  document.querySelectorAll('.role').forEach(b => b.classList.toggle('on', b.dataset.role === role));
+  $('room').value = store.get('gc-roomTyped') || code; $('setupMsg').textContent = msg || ''; check();
+}
+// Only letters and numbers count, so dashes, spaces, autocorrect dashes and capitals don't matter: lynx snowy tinsel 97 = LYNX-SNOWY-TINSEL-97
+const cleanCode = s => String(s || '').toUpperCase().normalize('NFKD').replace(/[^A-Z0-9]/g, '');
+function check(){ $('start').disabled = !(role && cleanCode($('room').value).length >= 6); }
+// picking Elf HQ / Grotto only changes the highlighted button: whatever's typed in the code box stays put
+document.querySelectorAll('.role').forEach(b => b.onclick = () => { role = b.dataset.role; document.querySelectorAll('.role').forEach(x => x.classList.toggle('on', x === b)); check(); });
+$('room').oninput = () => { startAnyway = ''; $('setupMsg').textContent = cleanCode($('room').value).length < 6 ? 'The room code is at least 6 letters and numbers.' : ''; check(); };
+// Does this code unlock the bookings file? true / false, or null if it couldn't be checked (no internet / no file)
+async function codeMatches(c){
+  try {
+    const r = await fetch('bookings.enc.json', {cache:'no-store'});
+    if (!r.ok) return null;
+    const f = await r.json(), k = await makeKey(c);
+    return !!(await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(f.iv)}, k, unb64(f.data)).catch(() => null));
+  } catch(e){ return null; }
+}
+let startAnyway = '';
+$('start').onclick = async () => {
+  const c = cleanCode($('room').value);
+  if (startAnyway !== c){
+    $('start').disabled = true; $('setupMsg').className = 'hint'; $('setupMsg').textContent = 'Checking the room code…';
+    const ok = await codeMatches(c);
+    $('start').disabled = false;
+    if (ok === false){
+      $('setupMsg').className = 'hint bad';
+      $('setupMsg').textContent = '⚠ That room code doesn’t match. Check the spelling – it must be exactly the same on both iPads, or they won’t link and bookings won’t search. Press Start again to use it anyway.';
+      startAnyway = c; return;
+    }
+  }
+  startAnyway = '';
+  code = c; store.set('gc-role', role); store.set('gc-room', code); store.set('gc-roomTyped', $('room').value.trim()); begin();
+};
+async function stopAll(){ await sendBye().catch(() => {}); awayBody = null; clearInterval(tickTimer); setTimeout(stopPeer, 300); }
+$('logout').onclick = () => {
+  if (!confirm('Log out of this iPad? It will need the room code again. Check-ins already made stay on the other iPad.')) return;
+  stopAll();
+  ['gc-role', 'gc-room', 'gc-roomTyped'].forEach(k => { try { localStorage.removeItem(k); } catch(e){} });
+  try { localStorage.removeItem(logKey()); } catch(e){}   // this iPad's copy of today's list goes; the other iPad still has it
+  role = null; code = ''; key = null; hubId = '';
+  bookings = []; bookingsState = 'none'; entries.clear(); dayBookings.clear(); log = []; logMids.clear(); open.clear(); known = null;
+  lastResults = []; picked.clear(); pickedDay = ''; $('q').value = ''; $('results').replaceChildren(); $('bkInfo').textContent = '';
+  if (location.search) history.replaceState(null, '', location.pathname);
+  $('unlock').hidden = true; $('peerAlert').hidden = true; $('codeBanner').hidden = true;
+  showSetup('Logged out.');
+};
+$('cog').onclick = () => { if (confirm('Open settings? (which iPad, room code)')){ stopAll(); showSetup(); } };
+
+async function begin(){
+  if (!window.crypto || !crypto.subtle){ showSetup('This browser can’t unlock the bookings. Open the GitHub link in Safari.'); return; }
+  $('setup').hidden = true;
+  $('elf').hidden = role !== 'elf'; $('grotto').hidden = role !== 'grotto';
+  $('bar').hidden = false;
+  document.title = (role === 'elf' ? 'Elf HQ' : 'Grotto') + ' – Grotto Check-in';
+  setConn(false, 'Unlocking…');
+  key = await makeKey(code); hubId = await hubOf(code);
+  known = null; loadLog();
+  if (role === 'grotto') $('unlock').hidden = false;
+  if (role === 'elf') showTab('find');
+  await loadBookings();   // the grotto iPad loads it too, only to check the room code is right
+  render(); startPeer(); wake();
+  $('peerAlert').hidden = true; awaySent = false; prepAway();
+  // keep the link healthy: Elf HQ re-dials if it dropped; a tiny keep-alive over the link (free – it doesn't leave the two iPads)
+  clearInterval(linkTimer); let tick = 0; linkTimer = setInterval(() => {
+    links.forEach((L, id) => { if (Date.now() - L.heard > 12000){ try { L.c.close(); } catch(e){} links.delete(id); } });   // silent for 12s: treat as gone and re-link
+    if (!document.hidden) links.forEach(L => sendTo(L, {t:'ka', from:role}));
+    dial(); showLink();
+    if (++tick % 5 === 0) prepAway();
+  }, 4000);
+  // redraw now and then so red "window ended" times and late tags appear on time – no network involved
+  clearInterval(tickTimer); tickTimer = setInterval(() => render(), role === 'grotto' ? 10000 : 30000);
+}
+
+(role === 'elf' || role === 'grotto') && code.length >= 6 ? begin() : showSetup(code && code.length < 6 ? 'The room code has changed. Ask Joel for the new one.' : '');
+})();
+</script>
+</body>
+</html>
