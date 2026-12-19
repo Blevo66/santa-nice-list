@@ -255,11 +255,6 @@ details.lookupX label{display:block;font-size:15px;margin:10px 0 4px;opacity:.85
 .flagTag{display:inline-block;font-size:13px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 8px;margin-right:8px;vertical-align:middle;border:2px solid #fff}
 .flagTag.late{background:#e65100;color:#fff}
 .flagTag.onday{background:#1565c0;color:#fff}
-.prioTag{display:inline-block;background:#6a1b9a;color:#fff;font-size:13px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 8px;margin-right:8px;vertical-align:middle;border:2px solid #fff}
-#gList .item.prio{box-shadow:inset 8px 0 0 #b04fd8}
-.prioBtn{background:rgba(255,255,255,.1);color:var(--cream);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:800;min-height:44px;border:2px solid rgba(176,79,216,.6)}
-.prioBtn.on{background:#6a1b9a;color:#fff;border-color:#fff}
-#eList .item.prioElf{box-shadow:inset 8px 0 0 #b04fd8}
 .kidLine{display:flex;gap:8px;align-items:stretch}
 .kidLine .kid{flex:1}
 .kidRm{background:rgba(255,255,255,.1);border-radius:12px;min-width:52px;font-size:20px;font-weight:800}
@@ -925,22 +920,21 @@ function downloadTimings(withNames){
   L.sort((a, b) => a.ts - b.ts); const fam = new Map();
   for (const m of L){
     if (m.e === 'add' && !fam.has(m.id)) fam.set(m.id, {at:m.at, slot:(m.b && m.b.d === d && m.b.s) || '', src:(m.b && m.b.src) || 'Quick add', kids:(m.k || []).length,
-      name:fullName(m.b) || m.label || '', ref:(m.b && m.b.ref) || '', kidNames:(m.k || []).map(k => k[1]).filter(Boolean).join(' / '), seen:0, called:0, del:false, prio:false});
+      name:fullName(m.b) || m.label || '', ref:(m.b && m.b.ref) || '', kidNames:(m.k || []).map(k => k[1]).filter(Boolean).join(' / '), seen:0, called:0, del:false});
     const f = fam.get(m.id); if (!f) continue;
     if (m.e === 'call' && m.v && !f.called) f.called = m.ts;
     if (m.e === 'seen') f.seen = m.v ? m.ts : 0;
     if (m.e === 'del') f.del = true;
-    if (m.e === 'prio') f.prio = !!m.v;
     if (m.e === 'bump') f.moved = (f.moved || 0) + 1;
   }
   const t = ms => ms ? hhmm(ms) : '';
   const q = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const slotMsOf = f => { if (!f.slot) return null; const [h, mi] = f.slot.split(':').map(Number), x = new Date(f.at); x.setHours(h, mi, 0, 0); return x.getTime(); };
-  const head = ['booked_slot', 'source', 'children', 'arrived', 'called', 'went_in', 'minutes_waited', 'minutes_after_slot', 'priority', 'times_moved'];
+  const head = ['booked_slot', 'source', 'children', 'arrived', 'called', 'went_in', 'minutes_waited', 'minutes_after_slot', 'times_moved'];
   const rows = [withNames ? ['booker', 'booking_number', 'children_names'].concat(head) : head];
   [...fam.values()].filter(f => !f.del && f.src !== 'DEMO' && f.src !== 'TEST').sort((a, b) => a.at - b.at).forEach(f => {
     const sm = slotMsOf(f), after = f.seen && sm != null ? Math.max(0, Math.round((f.seen - Math.max(sm, f.at)) / 60000)) : '';
-    const r = [f.slot, f.src, f.kids, t(f.at), t(f.called), t(f.seen), f.seen ? Math.round((f.seen - f.at) / 60000) : '', after, f.prio ? 'yes' : '', f.moved || ''];
+    const r = [f.slot, f.src, f.kids, t(f.at), t(f.called), t(f.seen), f.seen ? Math.round((f.seen - f.at) / 60000) : '', after, f.moved || ''];
     rows.push(withNames ? [f.name, f.ref, f.kidNames].concat(r) : r);
   });
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(q).join(',')).join('\n')], {type:'text/csv'}));
@@ -1083,7 +1077,7 @@ function windowState(e){
 }
 // Who should go in next: waiting families by due time, then by arrival
 function goingInOrder(list){   // families already called up go first, in the order they were called
-  return list.filter(e => !e.seen).sort((a, b) => (a.called ? 0 : 1) - (b.called ? 0 : 1) || (a.called && b.called ? a.called - b.called : 0) || dueMs(a) - dueMs(b) || a.at - b.at || (a.id < b.id ? -1 : 1));   // priority is flagged, but doesn't change the order
+  return list.filter(e => !e.seen).sort((a, b) => (a.called ? 0 : 1) - (b.called ? 0 : 1) || (a.called && b.called ? a.called - b.called : 0) || dueMs(a) - dueMs(b) || a.at - b.at || (a.id < b.id ? -1 : 1));
 }
 let timeMode = store.get('gc-timeView') === 'in' ? 'in' : 'booked';   // Booked slot unless this iPad was switched to Time checked in
 function showTimeMode(){ document.querySelectorAll('[data-time]').forEach(b => b.classList.toggle('on', b.dataset.time === timeMode)); }
@@ -1125,7 +1119,6 @@ function grottoLi(e){
   if (w){ item.classList.add('st-' + w.st); const st = el('span', 'wstate', w.txt); const sub = who.querySelector('.sub'); sub ? who.insertBefore(st, sub) : who.appendChild(st); }
   if (!e.seen && isLate(e)) who.prepend(el('span', 'flagTag late', 'Late'));
   if (!e.seen && noSlot(e)) who.prepend(el('span', 'flagTag onday', 'On the day'));
-  if (e.prio && !e.seen){ item.classList.add('prio'); who.prepend(el('span', 'prioTag', '⭐ Priority')); }
   if (e.called && !e.seen){ item.classList.add('called'); who.prepend(el('span', 'calledTag', '📣 Called ' + hhmm(e.called))); }
   item.appendChild(who);
   const ns = noSlot(e);
@@ -1168,7 +1161,7 @@ function nextCard(e){
   b.onclick = () => send({e:'seen', id:e.id, v:true});
   box.appendChild(b);
 }
-let known = null, seenOpen = false, prioKnown = new Set();
+let known = null, seenOpen = false;
 /* ---------- TV screen ---------- */
 let tvStyle = store.get('gc-tvStyle') || 'surname';
 function tvName(e){
@@ -1205,7 +1198,7 @@ function svCard(e, prev){
   const state = e.seen ? '✓ Went in ' + hhmm(e.seenAt || Date.now())
                        : '📣 Called ' + hhmm(e.called) + (e.called && Date.now() - e.called > 60000 ? ' (' + Math.floor((Date.now() - e.called) / 60000) + ' min ago)' : '') + ' – waiting outside';
   c.appendChild(el('div', 'svState' + (e.seen && !prev ? ' seen' : ''), state));
-  c.appendChild(el('div', 'svName', entryTitle(e) + (e.prio ? '  ⭐' : '')));
+  c.appendChild(el('div', 'svName', entryTitle(e)));
   const kids = el('div', 'svKids');
   (e.k.length ? e.k : [[0, 'No children’s details', '', '']]).forEach(k => {
     const d = el('div', 'svKid'); d.appendChild(el('b', '', k[1] || 'Child'));
@@ -1319,15 +1312,9 @@ function render(){
       ib.onclick = () => send({e:'seen', id:e.id, v:!e.seen});
       side.appendChild(ib);
       if (e.seen) side.appendChild(el('span', 'status seen', '✓ Seen Santa'));
-      if (!e.seen){
-        const pb = el('button', 'prioBtn' + (e.prio ? ' on' : ''), e.prio ? '⭐ Priority' : '☆ Priority'); pb.type = 'button';
-        pb.onclick = () => send({e:'prio', id:e.id, v:!e.prio});   // one tap on, one tap off
-        side.appendChild(pb);
-      }
       const x = el('button', 'x', 'Remove'); x.type = 'button';
       x.onclick = () => { if (confirm('Remove ' + entryTitle(e) + ' from the grotto list?')) send({e:'del', id:e.id}); };
       side.appendChild(x); item.appendChild(side);
-      if (e.prio && !e.seen) item.classList.add('prioElf');
       if (e.seen) item.classList.add('doneElf');
       return item;
     };
@@ -1359,10 +1346,8 @@ function render(){
       const item = grottoLi(e); if (e.seen) item.classList.add('seen');
       if (i === 0 && !e.seen){ item.classList.add('isNext'); item.querySelector('.who').prepend(el('span', 'nextTag', 'Next')); }
       if (known && !known.has(e.id)) item.classList.add('flash');
-      if (e.prio && !e.seen && !prioKnown.has(e.id)){ item.classList.add('flash'); if (known) toast('⭐ ' + entryTitle(e) + ' flagged as priority by Elf HQ'); }
       return item;
     });
-    prioKnown = new Set(list.filter(e => e.prio).map(e => e.id));
     if (gone.length && !hideSeen && queue.length) items.splice(queue.length, 0, el('li', 'listHead', 'Gone in'));
     $('gList').replaceChildren(...(items.length || queue.length ? items : [el('li', 'empty', list.length ? 'Everyone has gone in to Santa' : 'Nobody checked in yet today')]));
     known = new Set(list.map(e => e.id));
