@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Christmas Control Centre – simulator</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#120d0a;color:#f6efe6;font:15px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:10px 16px;background:#1f1712;border-bottom:1px solid #3a2e26}
+h1{font-size:18px;margin:0 8px 0 0}
+.clock{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums;min-width:110px}
+button,select{font:inherit;font-weight:800;border-radius:10px;border:2px solid #5a4a3f;background:#2c231d;color:#fff;padding:7px 14px}
+button.go{background:#2e7d32;border-color:#2e7d32}
+label{display:flex;align-items:center;gap:6px;font-weight:700}
+.note{font-size:13px;opacity:.75}
+.stats{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px}
+.stat{background:#241b16;border-radius:12px;padding:8px 12px;min-width:150px}
+.stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.stat small{display:block;font-size:12px;opacity:.75}
+.stat.warn b{color:#ff8a65}
+.stage{display:flex;gap:16px;padding:4px 16px 16px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:12px}
+.tvs{display:flex;gap:12px}
+.dev{flex:none;overflow:hidden;border-radius:18px;border:6px solid #000;box-shadow:0 6px 30px #0008;background:#000;position:relative}
+.dev iframe{border:0;transform-origin:0 0;display:block}
+.dev .cap{position:absolute;top:0;left:50%;transform:translateX(-50%);text-align:center;font-weight:900;font-size:12px;background:#000c;padding:2px 12px;border-radius:0 0 8px 8px;pointer-events:none;white-space:nowrap}   /* label sits at the top and lets taps through, so nothing on the screen is blocked */
+#log{margin:0 16px 20px;max-height:160px;overflow:auto;font:12px/1.4 ui-monospace,Menlo,monospace;background:#1a1310;border-radius:10px;padding:8px 10px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎄 Christmas Control Centre</h1>
+  <span class="clock" id="clock">--:--</span>
+  <button class="go" id="play" type="button" disabled>Connecting…</button>
+  <label>Speed <select id="speed"><option value="0.5">½ min / sec</option><option value="1">1 min / sec</option><option value="2" selected>2 min / sec</option><option value="4">4 min / sec</option></select></label>
+  <label>Day <select id="day"><option value="13">Sun 13 Dec</option><option value="12r">Sat 12 Dec – replay what actually happened</option><option value="12">Sat 12 Dec</option><option value="19">Sat 19 Dec</option><option value="20">Sun 20 Dec</option></select></label>
+  <label>On the day <select id="walk"><option value="0">0%</option><option value="5">5%</option><option value="10">10%</option><option value="15">15%</option><option value="17" selected>17% (as on 12 Dec)</option><option value="20">20%</option><option value="30">30%</option></select> on top of bookings</label>
+  <label><input type="checkbox" id="popReal" checked> TV pop-ups at real speed (20 s)</label>
+  <label><input type="checkbox" id="auto" checked> Elf HQ uses the suggested “running behind”</label>
+  <label>Santas see <select id="rate"><option value="28">28</option><option value="33" selected>33 (as on 12 Dec)</option><option value="36">36</option><option value="40">40</option><option value="45">45</option><option value="50">50</option></select> children an hour</label>
+  <button id="again" type="button">New day</button>
+  <span class="note">Real booking times for the day, and arrivals, no-shows and Santa’s pace as measured on 12 Dec (no names); made-up names, its own room code and its own memory – it never touches the real iPads or bookings.</span>
+</header>
+<div class="stats">
+  <div class="stat"><small>Turned up</small><b id="sArr">0</b><small id="sMix">–</small></div>
+  <div class="stat"><small>In the village now</small><b id="sWait">0</b><small id="sWaitMax">most at once: 0</small></div>
+  <div class="stat"><small>Gone in to Santa</small><b id="sSeen">0</b><small id="sPace">&nbsp;</small></div>
+  <div class="stat"><small>Grotto actually behind by</small><b id="sBehind">0 min</b><small id="sRL">running behind set: 0 min</small></div>
+  <div class="stat warn"><small>Red on the grotto now</small><b id="sRed">0</b><small id="sRedHyp">if nobody set running behind: 0</small></div>
+  <div class="stat"><small>On-the-day families: time we told them vs when they went in</small><b id="sOnday">–</b><small id="sOndayHyp">if nobody set running behind: –</small></div>
+  <div class="stat"><small>Average wait, arrival to Santa</small><b id="sAvg">–</b><small id="sAvgNote">&nbsp;</small></div>
+  <div class="stat"><small>Last family in</small><b id="sLast">–</b><small id="sLastNote">&nbsp;</small></div>
+  <div class="stat"><small>Order check</small><b id="sOrder">–</b><small>grotto list = due order</small></div>
+</div>
+<div class="stage">
+  <div class="dev" id="dElf"><iframe id="elf" title="Elf HQ iPad" width="820" height="1180"></iframe><div class="cap">Elf HQ iPad</div></div>
+  <div class="dev" id="dGrotto"><iframe id="grotto" title="Grotto iPad" width="820" height="1180"></iframe><div class="cap">Grotto iPad – Santa’s list</div></div>
+  <div class="col"><div class="dev" id="dTv"><iframe id="tv" title="TV screen" width="1920" height="1080"></iframe><div class="cap">TV 1 – village</div></div>
+  <div class="dev" id="dTv2"><iframe id="tv2" title="TV screen 2" width="1920" height="1080"></iframe><div class="cap">TV 2 – grotto entrance</div></div></div>
+</div>
+<div id="log"></div>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const hhmm = ms => { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const qs = new URLSearchParams(location.search);
+let seed = +(qs.get('seed') || Math.floor(Math.random() * 1e6));
+const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const pick = a => a[Math.floor(rnd() * a.length)];
+const say = t => { const l = $('log'); l.textContent = hhmm(simMs) + '  ' + t + '\n' + l.textContent; };
+
+// ---- the simulated day: today, 11:50 to 17:15 ----
+const day = new Date(); day.setHours(0, 0, 0, 0);
+const at = (h, m) => day.getTime() + (h * 60 + m) * 60000;
+let simMs = at(11, 50), running = false;
+window.__simNow = () => simMs;
+
+// Booked families for each day: slot time and number of children only (from the real bookings, no names)
+const DAYS = {"12":[["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",2],["12:00",2],["12:00",2],["12:00",3],["12:15",1],["12:15",1],["12:15",2],["12:15",2],["12:15",2],["12:15",2],["12:15",2],["12:15",3],["12:30",1],["12:30",2],["12:30",3],["12:30",3],["12:30",4],["12:45",1],["12:45",1],["12:45",1],["12:45",1],["12:45",2],["12:45",2],["13:00",1],["13:00",1],["13:00",1],["13:00",1],["13:00",2],["13:00",2],["13:00",2],["13:00",2],["13:00",2],["13:15",1],["13:15",1],["13:15",2],["13:15",2],["13:15",2],["13:15",2],["13:15",2],["13:30",1],["13:30",1],["13:30",1],["13:30",1],["13:30",1],["13:30",1],["13:30",2],["13:30",2],["13:30",2],["13:45",1],["13:45",1],["13:45",1],["13:45",1],["13:45",1],["13:45",2],["13:45",2],["13:45",3],["14:00",1],["14:00",2],["14:00",2],["14:00",2],["14:00",2],["14:00",3],["14:15",1],["14:15",1],["14:15",2],["14:15",2],["14:15",2],["14:15",2],["14:30",1],["14:30",1],["14:30",2],["14:30",2],["14:30",3],["14:45",1],["14:45",2],["14:45",4],["15:00",1],["15:00",2],["15:00",3],["15:00",4],["15:15",3],["15:15",8],["16:00",1],["16:00",3],["16:00",4],["16:15",1],["16:15",2],["16:15",3],["16:30",1],["16:30",1],["16:30",2],["16:30",5]],"13":[["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",2],["12:00",2],["12:00",2],["12:00",2],["12:00",2],["12:00",3],["12:15",1],["12:15",2],["12:15",2],["12:15",4],["12:30",1],["12:30",1],["12:30",1],["12:30",1],["12:30",2],["12:30",3],["12:30",3],["12:45",1],["12:45",1],["12:45",1],["12:45",2],["12:45",2],["12:45",3],["13:00",1],["13:00",1],["13:00",1],["13:00",1],["13:00",1],["13:00",2],["13:00",2],["13:00",3],["13:15",1],["13:15",1],["13:15",3],["13:30",1],["13:30",1],["13:30",1],["13:30",1],["13:30",1],["13:30",1],["13:30",1],["13:30",1],["13:30",2],["13:30",2],["13:30",2],["13:30",2],["13:30",2],["13:45",1],["13:45",2],["13:45",2],["13:45",2],["13:45",2],["13:45",3],["14:00",2],["14:00",2],["14:00",2],["14:00",2],["14:00",2],["14:00",2],["14:15",1],["14:15",2],["14:15",2],["14:15",2],["14:15",3],["14:30",1],["14:30",1],["14:30",2],["14:30",2],["14:45",1],["14:45",2],["14:45",2],["15:00",1],["15:00",1],["15:00",1],["15:00",2],["15:00",2],["15:00",2],["15:00",2],["15:00",4],["15:15",1],["15:30",1],["15:45",1],["15:45",1],["15:45",1],["15:45",1],["15:45",2],["16:00",1],["16:00",1],["16:15",2],["16:15",2],["16:15",3],["16:30",4]],"19":[["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",2],["12:00",2],["12:00",2],["12:00",3],["12:15",1],["12:15",1],["12:15",2],["12:15",2],["12:15",4],["12:30",1],["12:30",1],["12:30",1],["12:30",1],["12:30",2],["12:30",2],["12:30",2],["12:45",1],["12:45",1],["12:45",1],["12:45",2],["12:45",2],["12:45",4],["13:00",2],["13:00",2],["13:00",3],["13:00",3],["13:15",1],["13:15",1],["13:15",3],["13:30",1],["13:30",1],["13:30",1],["13:30",1],["13:30",1],["13:30",2],["13:30",2],["13:30",2],["13:45",1],["13:45",1],["13:45",1],["13:45",1],["13:45",1],["14:00",1],["14:00",1],["14:00",2],["14:00",2],["14:00",3],["14:15",1],["14:15",3],["14:30",1],["14:30",1],["15:00",1],["15:00",2],["15:00",2],["15:00",2],["15:00",2],["15:30",2],["15:30",2],["15:45",2],["15:45",2],["16:00",2],["16:00",2],["16:00",2],["16:00",2]],"20":[["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",1],["12:00",2],["12:00",2],["12:00",2],["12:00",2],["12:15",1],["12:15",1],["12:15",1],["12:15",1],["12:15",2],["12:15",2],["12:15",2],["12:30",1],["12:30",1],["12:30",1],["12:30",1],["12:30",2],["12:30",2],["12:30",2],["12:45",3],["13:00",1],["13:00",1],["13:15",1],["13:15",2],["13:30",1],["13:30",2],["13:45",1],["13:45",2],["14:00",1],["14:00",1],["14:00",3],["14:30",2],["14:30",2],["14:30",2],["14:45",3],["15:00",1],["15:00",1],["15:00",2],["15:00",3],["15:00",3],["15:15",1],["15:15",1],["15:15",2],["15:15",3],["15:30",1],["15:30",1],["15:30",2],["15:30",3],["15:45",2],["16:00",2],["16:00",2],["16:00",2],["16:30",1],["16:30",2]]};
+// Measured on Sat 12 Dec (no names): how many minutes before/after their slot booked families arrived, and minutes between families going in to Santa
+const OFF12 = [-110, -34, -20, -19, -19, -19, -19, -17, -17, -17, -17, -16, -16, -16, -16, -16, -15, -15, -15, -15, -15, -15, -14, -14, -14, -13, -13, -12, -12, -12, -12, -12, -11, -11, -11, -11, -10, -10, -10, -10, -10, -9, -9, -9, -9, -8, -8, -8, -8, -7, -7, -7, -7, -7, -7, -6, -6, -6, -5, -5, -5, -5, -3, -3, -3, -1, -1, -1, 1, 3, 4, 5, 6, 6, 9, 9, 12, 13, 13, 19, 22, 28, 34, 46, 66];
+const GAPS12 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 9, 9, 12];
+// Sat 12 Dec as it actually happened (no names; the 6 families never marked as gone in are left out): booked slot ('' = on the day), children, minute of the day they arrived
+const REPLAY12 = [["12:00",3,705],["12:00",1,705],["12:00",1,706],["12:00",1,706],["12:00",2,707],["12:00",2,712],["12:00",1,715],["12:15",2,718],["12:15",2,720],["12:15",3,725],["12:00",1,725],["12:15",2,726],["12:15",1,726],["12:15",1,729],["12:00",1,739],["12:30",3,740],["12:30",1,741],["12:45",1,746],["12:45",1,751],["12:45",1,754],["12:45",2,754],["12:45",1,760],["13:00",1,764],["13:00",1,764],["13:00",2,765],["12:45",2,766],["13:00",2,772],["13:00",2,777],["13:15",1,778],["13:15",1,783],["13:15",2,784],["13:15",1,789],["13:00",1,789],["15:00",4,790],["13:00",2,793],["13:15",2,794],["13:30",1,794],["13:30",1,794],["13:30",2,795],["13:30",1,801],["13:30",1,802],["13:30",2,805],["13:45",2,813],["",1,815],["13:45",3,815],["13:45",2,815],["12:30",3,816],["13:15",2,817],["13:45",1,818],["13:45",1,818],["13:45",1,824],["14:00",2,824],["13:45",1,824],["14:00",2,828],["14:00",2,828],["14:00",1,828],["13:15",2,829],["14:15",2,836],["14:15",1,840],["",1,842],["",1,844],["14:15",2,847],["",1,858],["14:15",2,858],["",1,862],["14:30",1,863],["14:30",1,863],["14:30",2,863],["14:30",3,864],["",2,867],["14:15",2,868],["14:00",3,868],["14:45",2,868],["",1,871],["",1,872],["",1,873],["",1,874],["14:30",2,879],["14:45",4,889],["",1,893],["",1,895],["15:00",1,897],["15:00",3,897],["14:45",1,897],["",1,905],["15:00",2,906],["15:15",8,910],["15:15",3,921],["16:15",2,941],["",1,946],["16:00",1,947],["16:00",3,950],["",2,953],["16:00",4,953],["16:15",1,956],["16:15",3,956]];
+const SUR = ['Abbott','Baker','Clarke','Dawson','Ellis','Fletcher','Gibson','Hughes','Irving','Jarvis','Kemp','Lowe','Marsh','Nolan','Osborne','Parker','Quinn','Rowe','Shaw','Turner','Underwood','Vaughan','Walsh','Yates','Archer','Bennett','Cole','Dixon','Frost','Grant','Holt','Kerr','Lyle','Moss','Nash','Page','Reed','Stone','Tate','Wade'];
+const FIRST = ['Amy','Ben','Cara','Dan','Ella','Finn','Gemma','Harry','Isla','Jack','Kate','Leo','Mia','Noah','Olly','Pip','Rosie','Sam','Tom','Zoe'];
+const events = []; let n = 0;
+const used = new Set();   // made-up names, each first name + surname used once so they're easy to tell apart
+function uniq(){ for (let i = 0; i < 500; i++){ const f = pick(FIRST), sn = pick(SUR); if (!used.has(f + sn)){ used.add(f + sn); return {f, n:sn}; } } return {f:pick(FIRST), n:pick(SUR) + ' ' + (++n)}; }
+function walkName(){ const u = uniq(); return {f:'', n:u.f + ' ' + u.n}; }
+const DAY = qs.get('day') || '13', REPLAY = DAY === '12r', WALKPC = +(qs.get('walk') || 17), WALK = REPLAY ? 0 : Math.round(DAYS[DAY].length * WALKPC / 100);
+$('day').value = DAY; $('walk').value = String(WALKPC); $('walk').disabled = REPLAY;
+if (REPLAY) for (const [s, kidsN, arrMin] of REPLAY12){
+  n++; const t = day.getTime() + arrMin * 60000;
+  if (s){ const [h, m] = s.split(':').map(Number), off = arrMin - (h * 60 + m); events.push({t, kind:off >= 5 ? 'late' : off <= -20 ? 'early' : 'ontime', s, ...uniq(), kids:kidsN}); }
+  else events.push({t, kind:'onday', s:'', ...walkName(), kids:kidsN});
+}
+else for (const [s, kidsN] of DAYS[DAY]){
+  const [h, m] = s.split(':').map(Number), slot = at(h, m);
+  {
+    const r = rnd(); n++;
+    if (r < .15) continue;                                                       // no-show (15% on 12 Dec)
+    const off = pick(OFF12), arr = slot + off * 60000;                           // arrival pattern measured on 12 Dec
+    const kind = off >= 5 ? 'late' : off <= -20 ? 'early' : 'ontime';
+    events.push({t:arr, kind, s, ...uniq(), kids:kidsN});
+  }
+}
+for (let i = 0; i < WALK; i++) events.push({t:at(12, 0) + ri(0, 225) * 60000, kind:'onday', s:'', ...walkName(), kids:ri(1, 3)});
+events.sort((a, b) => a.t - b.t);
+$('sMix').textContent = ['ontime', 'late', 'early', 'onday'].map(k => events.filter(e => e.kind === k).length + ' ' + {ontime:'on time', late:'late', early:'early', onday:'on the day'}[k]).join(' · ');
+
+// ---- the two iPads ----
+const code = 'SIM' + Math.random().toString(36).slice(2, 8).toUpperCase();
+const extra = qs.get('peerhost') ? '&peerhost=' + encodeURIComponent(qs.get('peerhost')) : '';
+const E = $('elf'), G = $('grotto'), V = $('tv'), V2 = $('tv2');
+function fit(){
+  const W = innerWidth - 64, H = Math.max(300, innerHeight - document.querySelector('.stage').getBoundingClientRect().top - 40);
+  // Elf HQ and grotto iPads side by side (both portrait), the two TVs stacked on the right
+  let k = H / 1180, wt = Math.min((H - 12) / 2 * 1920 / 1080, W - 2 * 820 * k - 32);
+  if (wt < 360){ k = (W - 32 - 360) / (2 * 820); wt = 360; }
+  const se = k;
+  [[E, $('dElf'), se, 820, 1180], [G, $('dGrotto'), se, 820, 1180], [V, $('dTv'), wt / 1920, 1920, 1080], [V2, $('dTv2'), wt / 1920, 1920, 1080]].forEach(([f, d, s, w, h]) => { f.style.transform = 'scale(' + s + ')'; d.style.width = w * s + 'px'; d.style.height = h * s + 'px'; });
+}
+addEventListener('resize', fit); fit();
+E.src = 'index.html?sim=1' + extra; G.src = 'index.html?sim=1' + extra; V.src = 'index.html?sim=1' + extra; V2.src = 'index.html?sim=1' + extra;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function boot(f, role){
+  while (!f.contentDocument || !f.contentDocument.querySelector('[data-role]')) await sleep(100);
+  const d = f.contentDocument;
+  d.querySelector('[data-role=' + role + ']').click();
+  const box = d.getElementById('room'); box.value = code; box.dispatchEvent(new Event('input'));
+  await sleep(100); d.getElementById('start').click();
+  if (role === 'grotto' || role === 'tv'){ for (let i = 0; i < 50 && d.getElementById('unlock').hidden; i++) await sleep(100); d.getElementById('unlockBtn').click(); }
+}
+const txt = f => (f.contentDocument && f.contentDocument.getElementById('connTxt') && f.contentDocument.getElementById('connTxt').textContent) || '';
+const linked = () => /Linked/.test(txt(G)) && /Linked/.test(txt(E)) && /Linked/.test(txt(V)) && /Linked/.test(txt(V2)) && /2 TV screens/.test(txt(G));
+(async () => {
+  await Promise.all([boot(E, 'elf'), boot(G, 'grotto'), boot(V, 'tv'), boot(V2, 'tv')]);
+  const ready = () => linked() && [E, G, V, V2].every(f => f.contentWindow.__t);
+  for (let i = 0; i < 450 && !ready(); i++) await sleep(100);
+  if (!ready()){   // not all linked after 45 s: reload the four screens once and try again
+    say('Screens slow to link – reloading them once');
+    [E, G, V, V2].forEach(f => f.src = f.src);
+    await sleep(1500); await Promise.all([boot(E, 'elf'), boot(G, 'grotto'), boot(V, 'tv'), boot(V2, 'tv')]);
+    for (let i = 0; i < 600 && !ready(); i++) await sleep(100);
+  }   // wait up to 90 s for the two iPads to link
+  $('play').disabled = false; $('play').textContent = linked() ? '▶ Start the day' : '▶ Start (not linked yet)';
+  say('iPads and TV ' + (linked() ? 'linked' : 'NOT linked yet') + ' on room code ' + code + ' – ' + events.length + ' families will turn up');
+  E.contentWindow.__t.render(); G.contentWindow.__t.render(); V.contentWindow.__t.render(); V2.contentWindow.__t.render();
+})();
+$('play').onclick = () => { running = !running; $('play').textContent = running ? '⏸ Pause' : '▶ Carry on'; };
+const restart = () => { location.search = (qs.get('peerhost') ? 'peerhost=' + qs.get('peerhost') + '&' : '') + 'day=' + $('day').value + '&walk=' + $('walk').value + '&rate=' + $('rate').value + '&seed=' + Math.floor(Math.random() * 1e6); };
+$('again').onclick = restart; $('day').onchange = restart; $('walk').onchange = restart;
+if (qs.get('rate')) $('rate').value = qs.get('rate');
+
+// ---- what happens through the day ----
+let ei = 0, maxWait = 0;
+const santaFree = [at(11, 45), at(11, 45), at(11, 45)];   // when each Santa is next free (the grotto started at 11:45 on 12 Dec)
+const promised = new Map();            // walk-up name -> {told}
+const ondayErr = [], ondayErrHyp = [], behind = [], kidsByName = new Map();
+let hypLate = 0, hypAt = 0, lastIn = 0; const waits = []; let kidsSeen = 0, pending = null, calls = 0;   // what a running-late figure would be if Elf HQ updated it every 15 min
+let orderOk = 0, orderBad = 0;
+const base = e => G.contentWindow.__t.dueMs(e) - G.contentWindow.__t.runLate * 60000;   // due time without "running behind"
+function step(){
+  const T = E.contentWindow.__t, GT = G.contentWindow.__t;
+  // families arriving at Elf HQ
+  while (ei < events.length && events[ei].t <= simMs){
+    const v = events[ei++];
+    if (v.kind === 'onday'){
+      const d = E.contentDocument;                                     // walk-ups go through the real Quick add box
+      const tab = d.querySelector('[data-tab=quick]'); if (tab) tab.click();
+      d.getElementById('nameIn').value = v.n; d.getElementById('addForm').requestSubmit();
+      const told = GT.dueMs({b:{}, at:simMs});
+      promised.set(v.n, {told, hyp:hypLate, rl:T.runLate}); kidsByName.set(v.n, v.kids);
+    } else {
+      const k = []; for (let i = 0; i < v.kids; i++) k.push(['k' + Math.random().toString(36).slice(2, 9), pick(FIRST), String(ri(2, 9)), 'A toy']);
+      T.send({e:'add', id:'sim-' + v.n, at:simMs, b:{f:v.f, n:v.n, s:v.s, d:new Date(simMs).toISOString().slice(0, 10), src:'SIM', ref:v.n}, k, label:''});
+    }
+  }
+  // Santa: the grotto sends in the top family on its own list, about every 3 minutes
+  // The grotto (both Santas together) sees children at the chosen rate
+  // Elf HQ calls the next family up (TV + Santa's screen) a couple of minutes before the Santas are free, then taps "They're in" when they go in.
+  // Both Santas together see children at the chosen rate.
+  if (!pending && simMs >= santaFree[0] - 120000){   // called about 2 minutes ahead, so they're at the entrance when a Santa is free
+    const list = GT.goingInOrder(GT.current()).filter(e => !e.called);
+    if (list.length){
+      const top = list[0];
+      const nm = top.b && top.b.n ? (top.b.f ? top.b.f + ' ' : '') + top.b.n : top.label;
+      const li = [...E.contentDocument.querySelectorAll('#eList .item')].find(x => x.querySelector('.n') && x.querySelector('.n').textContent === nm);
+      const cb = li && li.querySelector('.eCall');
+      if (cb) cb.click(); else GT.send({e:'call', id:top.id, v:true});   // press the real Call button on Elf HQ
+      pending = top.id; calls++;
+    }
+  }
+  if (pending && simMs >= santaFree[0]){
+    const top = GT.entries.get(pending); pending = null;
+    if (top && !top.seen){
+      const late = (simMs - base(top)) / 60000;
+      behind.push(Math.max(0, late)); if (behind.length > 6) behind.shift();
+      const nm2 = top.b && top.b.n ? (top.b.f ? top.b.f + ' ' : '') + top.b.n : top.label;
+      const li2 = [...E.contentDocument.querySelectorAll('#eList .item')].find(x => x.querySelector('.n') && x.querySelector('.n').textContent === nm2);
+      const ib = li2 && li2.querySelector('.eIn');
+      if (ib) ib.click(); else GT.send({e:'seen', id:top.id, v:true});   // press "They're in" on Elf HQ
+      const name = (top.b && top.b.n) || top.label;
+      const p = promised.get(name);
+      if (p){ ondayErr.push((simMs - p.told) / 60000); ondayErrHyp.push((simMs - (p.told - p.rl * 60000)) / 60000); }
+      const kidsOf = top.k && top.k.length ? top.k.length : (kidsByName.get(name) || 2);
+      const from = santaFree[0] > simMs - 120000 ? santaFree[0] : simMs;   // carry on from when the Santas actually got free
+      santaFree[0] = from + kidsOf * 60 / +$('rate').value * 60000 * (0.9 + rnd() * 0.2);
+      lastIn = simMs; waits.push((simMs - top.at) / 60000); kidsSeen += kidsOf;
+    }
+  }
+  if (simMs - hypAt >= 15 * 60000 && behind.length){
+    hypAt = simMs; hypLate = Math.max(0, Math.floor(behind.reduce((a, b) => a + b, 0) / behind.length / 5) * 5);
+    // Elf HQ taps the app's own suggestion when it shows one (or takes running behind off when the box is unticked)
+    const ed = E.contentDocument;
+    if ($('auto').checked){ const sg = ed.getElementById('lateSug'); if (sg && !sg.hidden){ say('Elf HQ: ' + ed.getElementById('lateSugTxt').textContent + ' → Use it'); ed.getElementById('lateSugUse').click(); } }
+    else if (GT.runLate){ for (let i = 0; i < GT.runLate / 5; i++) ed.getElementById('lateDown').click(); }
+  }
+  T.render(); GT.render(); V.contentWindow.__t.render(); V2.contentWindow.__t.render();
+  // numbers
+  const waiting = GT.goingInOrder(GT.current()), gd = G.contentDocument;
+  maxWait = Math.max(maxWait, waiting.length);
+  $('clock').textContent = hhmm(simMs);
+  $('sArr').textContent = ei + ' / ' + events.length;
+  $('sWait').textContent = waiting.length; $('sWaitMax').textContent = 'most at once: ' + maxWait;
+  $('sSeen').textContent = GT.current().filter(e => e.seen).length;
+  $('sBehind').textContent = Math.round(behind.length ? behind.reduce((a, b) => a + b, 0) / behind.length : 0) + ' min';
+  $('sRed').textContent = gd.querySelectorAll('#gList .item.st-over').length;
+  const avgAbs = a => a.length ? (a.reduce((x, y) => x + Math.abs(y), 0) / a.length).toFixed(0) + ' min out on average' : '–';
+  $('sOnday').textContent = ondayErr.length ? avgAbs(ondayErr) : '–';
+  $('sOndayHyp').textContent = 'if nobody set running behind: ' + avgAbs(ondayErrHyp);
+  $('sRedHyp').textContent = 'if nobody set running behind: ' + waiting.filter(e => simMs > base(e) + 15 * 60000).length;
+  $('sRL').textContent = 'running behind set: ' + GT.runLate + ' min';
+  $('sLast').textContent = lastIn ? hhmm(lastIn) : '–';
+  $('sAvg').textContent = waits.length ? Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) + ' min' : '–';
+  if (REPLAY){ $('sAvgNote').textContent = 'actually on the day: 43 min'; $('sLastNote').textContent = 'actually on the day: 16:47'; $('sWaitMax').textContent = 'most at once: ' + maxWait + ' (actually 28)'; }
+  // the grotto's list really is in due order
+  const shown = [...gd.querySelectorAll('#gList .item:not(.seen) .n')].map(x => x.textContent);
+  const want = waiting.map(e => (e.b && e.b.n) ? ((e.b.f ? e.b.f + ' ' : '') + e.b.n) : e.label);
+  if (shown.length === want.length) { if (shown.every((x, i) => x.endsWith(want[i].split(' ').pop()))) orderOk++; else orderBad++; }
+  $('sOrder').textContent = orderBad ? '✗ ' + orderBad + ' wrong' : '✓ ' + orderOk + ' checks';
+  $('sPace').textContent = kidsSeen + ' children seen · ' + $('rate').value + ' an hour · ' + calls + ' called on the TV';
+  if ((simMs >= at(17, 0) && ei >= events.length && !waiting.length) || simMs >= at(21, 0)){ running = false; $('play').textContent = 'Day done'; $('play').disabled = true; say('Day done.'); }
+}
+let lastReal = performance.now(), popFor = 0;
+setInterval(() => {
+  const now = performance.now(), dt = now - lastReal; lastReal = now;
+  if (!running || !E.contentWindow.__t || !G.contentWindow.__t || !V.contentWindow.__t || !V2.contentWindow.__t) return;
+  const popping = V.contentDocument && V.contentDocument.getElementById('tvPop') && !V.contentDocument.getElementById('tvPop').hidden;
+  if (popping && !$('popReal').checked){ popFor = (popFor || 0) + dt; if (popFor > 1500){ [V, V2].forEach(f => f.contentDocument.getElementById('tvPop').hidden = true); popFor = 0; } } else if (!popping) popFor = 0;
+  simMs += popping && $('popReal').checked ? dt : dt / 1000 * +$('speed').value * 60000;   // while the TV pop-up is showing, run at real speed so it can be seen for its full 20 seconds
+  try { step(); } catch(err){ say('error: ' + err.message); }
+}, 150);
+})();
+</script>
+</body>
+</html>
