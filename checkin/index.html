@@ -430,8 +430,8 @@ details.lookupX label{display:block;font-size:15px;margin:10px 0 4px;opacity:.85
       </div>
       <p class="hint muted" id="tHint"></p>
       <h2 style="margin-top:8px">Day's timings</h2>
-      <p class="hint">Downloads a spreadsheet (CSV) of a day's check-ins: booked slot, number of children, arrived, went in to Santa, minutes waited, minutes after their slot. This iPad keeps 14 days.</p>
-      <div class="row"><select id="xDay" class="sm"></select><button class="go" id="xNames" type="button">With names</button><button class="ghost" id="xGo" type="button">No names</button></div>
+      <p class="hint">Downloads a spreadsheet (CSV) of a day's check-ins: booked slot, children, arrived, every call time, went in, waits, push backs and missed calls. “Every event” is every single tap of the day to the second (no names). This iPad keeps 14 days – download after each day.</p>
+      <div class="row"><select id="xDay" class="sm"></select><button class="go" id="xNames" type="button">With names</button><button class="ghost" id="xGo" type="button">No names</button><button class="ghost" id="xAll" type="button">Every event</button></div>
       <p class="hint muted">“With names” adds the booker, booking number and children’s names – for looking up a family’s wait if there’s a complaint. Keep it on park devices only. Use “No names” for sharing the numbers.</p>
     </div>
 
@@ -733,7 +733,7 @@ function stopPeer(){
 }
 
 async function send(m){
-  m.mid = newId(); m.ts = Date.now();
+  m.mid = newId(); m.ts = Date.now(); m.by = role === 'elf' ? 'Elf HQ' : role === 'grotto' ? 'Grotto' : role;
   record(m); scheduleRender();
   const n = await broadcast({t:'msg', m, from:role});
   showLink();
@@ -915,35 +915,72 @@ $('lateDown').onclick = () => send({e:'late', id:'runlate', v:Math.max(0, runLat
 function fillXDays(){
   const days = new Set(); try { Object.keys(localStorage).forEach(k => { if (/^gc-log-.*-\d{4}-\d{2}-\d{2}$/.test(k)) days.add(k.slice(-10)); }); } catch(e){}   // every stored day, whatever room code it was under
   const daysA = [...days].sort().reverse(); $('xDay').replaceChildren(...daysA.map(d => { const o = el('option', '', d); o.value = d; return o; }));
-  $('xGo').disabled = $('xNames').disabled = !daysA.length;
+  $('xGo').disabled = $('xNames').disabled = $('xAll').disabled = !daysA.length;
+}
+function dayLog(d){ let L = []; try { Object.keys(localStorage).filter(k => k.startsWith('gc-log-') && k.endsWith('-' + d)).forEach(k => { L = L.concat(JSON.parse(store.get(k) || '[]')); }); } catch(e){}   // that day's list, under any room code
+  const seen = new Set(); return L.filter(m => m && (!m.mid || !seen.has(m.mid)) && (seen.add(m.mid), true)).sort((a, b) => a.ts - b.ts || (a.mid < b.mid ? -1 : 1)); }
+function csvSave(rows, name){
+  const q = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(q).join(',')).join('\n')], {type:'text/csv'}));
+  a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+const hms = ms => { if (!ms) return ''; const x = new Date(ms); return pad(x.getHours()) + ':' + pad(x.getMinutes()) + ':' + pad(x.getSeconds()); };
+// Replays the day's log and keeps every detail per group. Groups are numbered in check-in order (G1, G2…) in both downloads so the rows match up.
+function dayGroups(d, L){
+  const fam = new Map(); let late = 0, n = 0;
+  for (const m of L){
+    if (m.e === 'late'){ late = Math.max(0, Math.min(180, Math.round(+m.v || 0))); continue; }
+    if (m.e === 'add' && !fam.has(m.id)) fam.set(m.id, {g:'G' + (++n), at:m.at, slot:(m.b && m.b.d && m.b.d !== d ? '' : (m.b && m.b.s)) || '', src:(m.b && m.b.src) || 'Quick add', kids:(m.k || []).length,
+      name:fullName(m.b) || m.label || '', ref:(m.b && m.b.ref) || '', kidNames:(m.k || []).map(k => k[1]).filter(Boolean).join(' / '),
+      lateAtIn:late, calls:[], seen:0, firstSeen:0, undo:0, moves:[], missed:0, del:0, called:0});
+    const f = fam.get(m.id); if (!f) continue;
+    if (m.e === 'call' && m.v){ f.calls.push(m.ts); f.called = m.ts; }
+    if (m.e === 'seen'){ if (m.v){ f.seen = m.ts; f.firstSeen = f.firstSeen || m.ts; } else { f.seen = 0; f.undo++; } }
+    if (m.e === 'bump'){ if (f.called) f.missed++; f.called = 0; f.moves.push([m.ts, +m.to || 0]); }
+    if (m.e === 'del') f.del = m.ts;
+  }
+  return [...fam.values()].filter(f => f.src !== 'DEMO' && f.src !== 'TEST');
 }
 function downloadTimings(withNames){
-  const d = $('xDay').value; let L = []; try { Object.keys(localStorage).filter(k => k.startsWith('gc-log-') && k.endsWith('-' + d)).forEach(k => { L = L.concat(JSON.parse(store.get(k) || '[]')); }); } catch(e){}   // that day's list, under any room code
-  L.sort((a, b) => a.ts - b.ts); const fam = new Map();
-  for (const m of L){
-    if (m.e === 'add' && !fam.has(m.id)) fam.set(m.id, {at:m.at, slot:(m.b && m.b.d === d && m.b.s) || '', src:(m.b && m.b.src) || 'Quick add', kids:(m.k || []).length,
-      name:fullName(m.b) || m.label || '', ref:(m.b && m.b.ref) || '', kidNames:(m.k || []).map(k => k[1]).filter(Boolean).join(' / '), seen:0, called:0, del:false});
-    const f = fam.get(m.id); if (!f) continue;
-    if (m.e === 'call' && m.v && !f.called) f.called = m.ts;
-    if (m.e === 'seen') f.seen = m.v ? m.ts : 0;
-    if (m.e === 'del') f.del = true;
-    if (m.e === 'bump') f.moved = (f.moved || 0) + 1;
-  }
-  const t = ms => ms ? hhmm(ms) : '';
-  const q = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const d = $('xDay').value, L = dayLog(d), t = ms => ms ? hhmm(ms) : '', mins = (a, b) => a && b ? Math.round((b - a) / 60000) : '';
   const slotMsOf = f => { if (!f.slot) return null; const [h, mi] = f.slot.split(':').map(Number), x = new Date(f.at); x.setHours(h, mi, 0, 0); return x.getTime(); };
-  const head = ['booked_slot', 'source', 'children', 'arrived', 'called', 'went_in', 'minutes_waited', 'minutes_after_slot', 'times_moved'];
+  const head = ['group', 'booked_slot', 'source', 'children', 'arrived', 'called', 'went_in', 'minutes_waited', 'minutes_after_slot', 'times_moved',
+    'times_called', 'call_times', 'last_called', 'minutes_first_call_to_in', 'minutes_last_call_to_in', 'missed_calls', 'moved_at', 'moved_to_slot',
+    'running_behind_at_checkin', 'undone_theyre_in', 'removed_at'];
   const rows = [withNames ? ['booker', 'booking_number', 'children_names'].concat(head) : head];
-  [...fam.values()].filter(f => !f.del && f.src !== 'DEMO' && f.src !== 'TEST').sort((a, b) => a.at - b.at).forEach(f => {
+  dayGroups(d, L).sort((a, b) => a.at - b.at).forEach(f => {
     const sm = slotMsOf(f), after = f.seen && sm != null ? Math.max(0, Math.round((f.seen - Math.max(sm, f.at)) / 60000)) : '';
-    const r = [f.slot, f.src, f.kids, t(f.at), t(f.called), t(f.seen), f.seen ? Math.round((f.seen - f.at) / 60000) : '', after, f.moved || ''];
+    const r = [f.g, f.slot, f.src, f.kids, t(f.at), t(f.calls[0]), t(f.seen), f.seen ? mins(f.at, f.seen) : '', after, f.moves.length || '',
+      f.calls.length || '', f.calls.map(hms).join(' '), t(f.calls[f.calls.length - 1]), f.seen ? mins(f.calls[0], f.seen) : '', f.seen ? mins(f.calls[f.calls.length - 1], f.seen) : '', f.missed || '',
+      f.moves.map(x => hms(x[0])).join(' '), f.moves.map(x => t(x[1])).join(' '), f.lateAtIn || '', f.undo || '', f.del ? t(f.del) : ''];
     rows.push(withNames ? [f.name, f.ref, f.kidNames].concat(r) : r);
   });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(q).join(',')).join('\n')], {type:'text/csv'}));
-  a.download = 'grotto-timings-' + d + (withNames ? '-with-names' : '') + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  csvSave(rows, 'grotto-timings-' + d + (withNames ? '-with-names' : '') + '.csv');
+}
+// Every single tap of the day, one row each, to the second. No names: groups are G1, G2… (same numbers as the timings download)
+function downloadEvents(){
+  const d = $('xDay').value, L = dayLog(d), byId = new Map();
+  { const fam = new Map(); let n = 0; for (const m of L) if (m.e === 'add' && !fam.has(m.id)) fam.set(m.id, 'G' + (++n)); fam.forEach((g, id) => byId.set(id, g)); }
+  const WHAT = {add:'checked in', call:'called', seen:'they\u2019re in', bump:'pushed back', del:'removed', late:'running behind set', booking:'on-the-day booking saved', unbook:'saved booking removed', prio:'priority (old)'};
+  const rows = [['time', 'event', 'group', 'booked_slot', 'detail', 'device']];
+  const calls = new Map();
+  for (const m of L){
+    if (!WHAT[m.e]) continue;
+    let what = WHAT[m.e], detail = '';
+    if (m.e === 'add') detail = ((m.k || []).length) + ' children · ' + ((m.b && m.b.src) || 'Quick add');
+    if (m.e === 'call'){ const c = (calls.get(m.id) || 0) + 1; calls.set(m.id, c); if (c > 1) what = 'called again'; detail = 'call ' + c; }
+    if (m.e === 'seen' && !m.v) what = 'they\u2019re in undone';
+    if (m.e === 'bump'){ detail = 'to the ' + hhmm(+m.to || 0) + ' slot'; calls.set(m.id, 0); }
+    if (m.e === 'late') detail = (+m.v || 0) + ' min';
+    const g = m.e === 'late' ? '' : (byId.get(m.id) || (m.e === 'booking' || m.e === 'unbook' ? '' : '?'));
+    const add = L.find(x => x.e === 'add' && x.id === m.id);
+    rows.push([hms(m.ts), what, g, (add && add.b && add.b.s) || '', detail, m.by || '']);
+  }
+  csvSave(rows, 'grotto-every-event-' + d + '.csv');
 }
 $('xGo').onclick = () => downloadTimings(false);
 $('xNames').onclick = () => downloadTimings(true);
+$('xAll').onclick = () => downloadEvents();
 async function saveDay(andIn){
   const b = {f:$('dFirst').value.trim(), n:$('dSurname').value.trim(), src:'On the day'};
   if ($('dSlot').value){ b.s = $('dSlot').value; b.d = today(); }   // they showed a booking email with this time
