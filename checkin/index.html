@@ -431,8 +431,8 @@ details.lookupX label{display:block;font-size:15px;margin:10px 0 4px;opacity:.85
       <p class="hint muted" id="tHint"></p>
       <h2 style="margin-top:8px">Day's timings</h2>
       <p class="hint">Downloads a spreadsheet (CSV) of a day's check-ins: booked slot, children, arrived, every call time, went in, waits, push backs and missed calls. “Every event” is every single tap of the day to the second (no names). This iPad keeps 14 days – download after each day.</p>
-      <div class="row"><select id="xDay" class="sm"></select><button class="go" id="xNames" type="button">With names</button><button class="ghost" id="xGo" type="button">No names</button><button class="ghost" id="xAll" type="button">Every event</button></div>
-      <p class="hint muted">“With names” adds the booker, booking number and children’s names – for looking up a family’s wait if there’s a complaint. Keep it on park devices only. Use “No names” for sharing the numbers.</p>
+      <div class="row"><select id="xDay" class="sm"></select><button class="go" id="xNames" type="button">Everything (with names)</button><button class="ghost" id="xGo" type="button">No names</button><button class="ghost" id="xAll" type="button">Every event</button></div>
+      <p class="hint muted">“Everything (with names)” is one spreadsheet: booker, booking number, children’s names and ages, and every timing for each group – every call, push back, They’re in and undo, to the second – for looking up a family’s wait if there’s a complaint. Keep it on park devices only. Use “No names” for sharing the numbers.</p>
     </div>
 
     <div class="panel" data-panel="quick" hidden>
@@ -931,11 +931,11 @@ function dayGroups(d, L){
   for (const m of L){
     if (m.e === 'late'){ late = Math.max(0, Math.min(180, Math.round(+m.v || 0))); continue; }
     if (m.e === 'add' && !fam.has(m.id)) fam.set(m.id, {g:'G' + (++n), at:m.at, slot:(m.b && m.b.d && m.b.d !== d ? '' : (m.b && m.b.s)) || '', src:(m.b && m.b.src) || 'Quick add', kids:(m.k || []).length,
-      name:fullName(m.b) || m.label || '', ref:(m.b && m.b.ref) || '', kidNames:(m.k || []).map(k => k[1]).filter(Boolean).join(' / '),
-      lateAtIn:late, calls:[], seen:0, firstSeen:0, undo:0, moves:[], missed:0, del:0, called:0});
+      name:fullName(m.b) || m.label || '', ref:(m.b && m.b.ref) || '', kidNames:(m.k || []).map(k => k[1]).filter(Boolean).join(' / '), kidAges:(m.k || []).map(k => k[2] || '?').join(' / '),
+      lateAtIn:late, calls:[], seen:0, firstSeen:0, undo:0, inTimes:[], undoTimes:[], by:m.by || '', moves:[], missed:0, del:0, called:0});
     const f = fam.get(m.id); if (!f) continue;
     if (m.e === 'call' && m.v){ f.calls.push(m.ts); f.called = m.ts; }
-    if (m.e === 'seen'){ if (m.v){ f.seen = m.ts; f.firstSeen = f.firstSeen || m.ts; } else { f.seen = 0; f.undo++; } }
+    if (m.e === 'seen'){ if (m.v){ f.seen = m.ts; f.firstSeen = f.firstSeen || m.ts; f.inTimes.push(m.ts); } else { f.seen = 0; f.undo++; f.undoTimes.push(m.ts); } }
     if (m.e === 'bump'){ if (f.called) f.missed++; f.called = 0; f.moves.push([m.ts, +m.to || 0]); }
     if (m.e === 'del') f.del = m.ts;
   }
@@ -946,14 +946,14 @@ function downloadTimings(withNames){
   const slotMsOf = f => { if (!f.slot) return null; const [h, mi] = f.slot.split(':').map(Number), x = new Date(f.at); x.setHours(h, mi, 0, 0); return x.getTime(); };
   const head = ['group', 'booked_slot', 'source', 'children', 'arrived', 'called', 'went_in', 'minutes_waited', 'minutes_after_slot', 'times_moved',
     'times_called', 'call_times', 'last_called', 'minutes_first_call_to_in', 'minutes_last_call_to_in', 'missed_calls', 'moved_at', 'moved_to_slot',
-    'running_behind_at_checkin', 'undone_theyre_in', 'removed_at'];
-  const rows = [withNames ? ['booker', 'booking_number', 'children_names'].concat(head) : head];
+    'running_behind_at_checkin', 'undone_theyre_in', 'theyre_in_times', 'undo_times', 'removed_at'];
+  const rows = [withNames ? ['booker', 'booking_number', 'children_names', 'children_ages'].concat(head) : head];
   dayGroups(d, L).sort((a, b) => a.at - b.at).forEach(f => {
     const sm = slotMsOf(f), after = f.seen && sm != null ? Math.max(0, Math.round((f.seen - Math.max(sm, f.at)) / 60000)) : '';
     const r = [f.g, f.slot, f.src, f.kids, t(f.at), t(f.calls[0]), t(f.seen), f.seen ? mins(f.at, f.seen) : '', after, f.moves.length || '',
       f.calls.length || '', f.calls.map(hms).join(' '), t(f.calls[f.calls.length - 1]), f.seen ? mins(f.calls[0], f.seen) : '', f.seen ? mins(f.calls[f.calls.length - 1], f.seen) : '', f.missed || '',
-      f.moves.map(x => hms(x[0])).join(' '), f.moves.map(x => t(x[1])).join(' '), f.lateAtIn || '', f.undo || '', f.del ? t(f.del) : ''];
-    rows.push(withNames ? [f.name, f.ref, f.kidNames].concat(r) : r);
+      f.moves.map(x => hms(x[0])).join(' '), f.moves.map(x => t(x[1])).join(' '), f.lateAtIn || '', f.undo || '', f.inTimes.map(hms).join(' '), f.undoTimes.map(hms).join(' '), f.del ? hms(f.del) : ''];
+    rows.push(withNames ? [f.name, f.ref, f.kidNames, f.kidAges].concat(r) : r);
   });
   csvSave(rows, 'grotto-timings-' + d + (withNames ? '-with-names' : '') + '.csv');
 }
