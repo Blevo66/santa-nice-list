@@ -132,13 +132,15 @@ details.lookupX label{display:block;font-size:15px;margin:10px 0 4px;opacity:.85
 
 /* Grotto */
 #grotto .wrap{max-width:1100px}
-#santaView{padding:20px clamp(14px,3vw,36px) 30px;max-width:1100px;margin:0 auto}
+#santaView{padding:20px clamp(14px,3vw,36px) 0;max-width:1100px;margin:0 auto;min-height:100vh;min-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column}
+#santaView[hidden]{display:none}
+#svWithWrap{margin-top:auto;position:sticky;bottom:0;background:#1b1512;padding:4px 0 20px;box-shadow:0 -14px 18px -6px #1b1512;z-index:2}   /* With Santa now: always pinned to the bottom of the screen */
 .svTop{display:flex;align-items:center;gap:14px;margin-bottom:18px}
 .svTop img{width:60px;height:60px} .svTop h1{font-size:clamp(26px,4vw,40px)}
 .svClock{margin-left:auto;font-size:clamp(24px,3.4vw,36px);font-weight:800;font-variant-numeric:tabular-nums}
 #santaView .tvLate{background:#e65100;color:#fff;font-weight:900;border-radius:10px;padding:6px 12px;font-size:18px}
 .svSectionLabel{font-size:15px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:0 0 6px}
-.svSectionLabel.withLbl{color:var(--green);margin-top:22px}
+.svSectionLabel.withLbl{color:var(--green);margin-top:14px}
 #svPrev{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 #svPrev .svCard{margin-bottom:0;border-color:rgba(31,138,60,.55)}
 #svNow .svCard + .svCard{border-width:3px}
@@ -160,9 +162,13 @@ details.lookupX label{display:block;font-size:15px;margin:10px 0 4px;opacity:.85
 .svNextLabel{font-size:14px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--green);margin-bottom:4px}
 .svMore{font-weight:600;opacity:.75}
 .svNextKids{font-size:.85em;font-weight:600;margin-top:6px;display:flex;flex-direction:column;gap:3px}
+#svNext{background:rgba(31,138,60,.22);border:4px solid #2fbf5a;border-radius:20px;padding:16px 22px 18px;font-size:clamp(22px,3vw,30px);box-shadow:0 0 0 4px rgba(47,191,90,.18),0 0 28px rgba(47,191,90,.25)}
+#svNext .svNextLabel{display:table;background:#2fbf5a;color:#0d2414;font-size:clamp(16px,1.9vw,20px);padding:5px 14px;border-radius:9px;margin-bottom:10px}
+#svNext b{display:inline;font-size:clamp(28px,4vw,42px);font-weight:900;color:var(--gold)}
+#svNext .svNextKids{font-size:.95em;font-weight:700;margin-top:10px;gap:6px}
 .svPopNext{text-align:center;font-size:clamp(20px,2.8vw,30px);font-weight:700;margin-top:3vh;opacity:.9}
 .svPopNext b{color:var(--gold)}
-.svSwitch{display:block;margin:10px auto 0;font-size:15px}
+.svSwitch{display:block;margin:0 auto 10px;font-size:15px}
 #svPop{position:fixed;inset:0;z-index:9;overflow:auto;background:radial-gradient(ellipse at 50% 30%,#b0202c,#4a0a10);padding:5vh 5vw;animation:tvIn .5s ease-out}
 .svPopLbl{font-size:clamp(22px,3vw,32px);font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);text-align:center}
 #svPop .svName{text-align:center;font-size:clamp(40px,7vw,80px)}
@@ -295,6 +301,9 @@ details.lookupX label{display:block;font-size:15px;margin:10px 0 4px;opacity:.85
 .bumpBtn{position:relative;overflow:hidden;background:rgba(255,255,255,.1);color:var(--cream);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:800;min-height:44px;border:2px solid rgba(255,183,77,.7);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 .bumpBtn::before{content:'';position:absolute;inset:0;background:rgba(255,183,77,.55);transform:scaleX(0);transform-origin:left;z-index:-1}
 .bumpBtn{isolation:isolate}
+.callRow{display:flex;gap:8px;align-items:stretch}
+.callRow>button{flex:1;margin:0;align-self:stretch}
+.side>.inBtn{align-self:stretch}
 .bumpBtn.holding::before{transform:scaleX(1);transition:transform 1s linear}
 /* TV screen */
 #tv{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 0%,#7a1420 0%,#3d0a10 55%,#1b0d0b 100%);color:var(--cream);overflow:hidden;font-size:2vw}
@@ -450,8 +459,8 @@ details.lookupX label{display:block;font-size:15px;margin:10px 0 4px;opacity:.85
     <div class="svSectionLabel">📣 Called – should be waiting outside</div>
     <div id="svNow"></div>
     <div class="svNext" id="svNext"></div>
-    <div id="svWithWrap"><div class="svSectionLabel withLbl">With Santa now</div><div id="svPrev"></div></div>
     <button class="ghost svSwitch" id="svToList" type="button">Show the full list</button>
+    <div id="svWithWrap"><div class="svSectionLabel withLbl">With Santa now</div><div id="svPrev"></div></div>
   </div>
   <div id="svPop" hidden><div class="svPopLbl">🎅 Coming in now</div><div id="svPopBody"></div><div class="svPopNext" id="svPopNext"></div></div>
   <div class="wrap" id="gListView" hidden>
@@ -1229,6 +1238,7 @@ function renderSanta(list){
   $('svPrev').replaceChildren(...withSanta.map(e => svCard(e, true)));
   $('svWithWrap').hidden = !withSanta.length;
   fillNext($('svNext'), list);
+  { const bar = $('bar'), bh = bar.hidden || bar.classList.contains('tvHide') ? 0 : bar.offsetHeight; $('svWithWrap').style.bottom = bh + 'px'; }   // sit just above the status bar
   santaPop(list);
 }
 let svPopId = null;
@@ -1301,10 +1311,9 @@ function render(){
       if (!e.seen){
         const cb = el('button', 'callBtn eCall' + (e.called ? ' again' : ''), e.called ? 'Call again' : '📣 Call'); cb.type = 'button';
         cb.onclick = () => { send({e:'call', id:e.id, v:true}); toast('📣 Calling ' + entryTitle(e) + ' – on the TV and Santa’s screen'); };
-        side.appendChild(cb);
         const nb = el('button', 'bumpBtn', '⏭ Hold: next slot'); nb.type = 'button';
         holdToFire(nb, () => { const to = nextBumpSlot(e); send({e:'bump', id:e.id, to}); toast('⏭ ' + entryTitle(e) + ' moved to the ' + hhmm(to) + ' slot'); });
-        side.appendChild(nb);
+        const cr = el('span', 'callRow'); cr.appendChild(cb); cr.appendChild(nb); side.appendChild(cr);   // Call and Next slot side by side
       }
       const ib = el('button', 'inBtn eIn', e.seen ? 'Undo' : 'They’re in'); ib.type = 'button';
       ib.onclick = () => send({e:'seen', id:e.id, v:!e.seen});
