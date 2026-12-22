@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<script>
+// Simulator only (sim.html opens this page in a frame with ?sim=1): run on the simulator's clock, with memory-only storage,
+// no bookings file and no chime, so a simulation never touches a real iPad's saved code or list.
+if (/[?&]sim=1(&|$)/.test(location.search) && window.parent !== window && window.parent.__simNow) (function(){
+  const RD = Date, now = () => window.parent.__simNow();
+  function SD(...a){ if (!new.target) return new RD(now()).toString(); return a.length ? new RD(...a) : new RD(now()); }
+  SD.prototype = RD.prototype; SD.now = now; SD.UTC = RD.UTC; SD.parse = RD.parse; window.Date = SD;
+  const mem = {};
+  const ls = {getItem:k => k in mem ? mem[k] : null, setItem:(k, v) => { mem[k] = String(v); }, removeItem:k => { delete mem[k]; }, clear:() => { for (const k in mem) delete mem[k]; }, key:i => Object.keys(mem)[i] || null, get length(){ return Object.keys(mem).length; }};
+  Object.defineProperty(window, 'localStorage', {value:ls, configurable:true});
+  const rf = window.fetch.bind(window);
+  window.fetch = (u, o) => /bookings\.enc\.json/.test(String(u)) ? Promise.resolve(new Response('', {status:404})) : rf(u, o);
+  window.AudioContext = window.webkitAudioContext = undefined;
+  window.__SIM = true;
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grotto Check-in">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#5c0d14">
+<title>Grotto Check-in</title>
+<style>
+:root{--red:#9e1b25;--red2:#5c0d14;--green:#1f8a3c;--green2:#0d4a1f;--cream:#fbf3df;--ink:#1d1410;--gold:#ffd76a;--card:#2d231d;--card2:#3a2e26}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font:18px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--cream);background:#1b1512}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+h1{margin:0;font-size:clamp(28px,4.6vw,56px);line-height:1.05;font-weight:800}
+h2{margin:0;font-size:clamp(20px,2.8vw,30px);font-weight:700}
+p{margin:0}
+.muted{opacity:.7}
+.wrap{max-width:900px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 20px 90px;display:flex;flex-direction:column;gap:16px}
+input{font:inherit;font-size:24px;padding:12px 14px;border-radius:12px;border:0;width:100%;color:var(--ink);background:#fff;min-width:0}
+input.sm{font-size:20px;padding:10px 12px}
+.go{background:var(--gold);color:var(--ink);font-weight:800;font-size:22px;padding:14px 20px;border-radius:14px;min-height:56px}
+.go.green{background:var(--green);color:#fff}
+.go:disabled{opacity:.4}
+.ghost{background:rgba(255,255,255,.12);border-radius:12px;padding:12px 18px;font-size:18px;font-weight:700;min-height:52px}
+.row{display:flex;gap:10px;align-items:center}
+.row>input{flex:1}
+select{font:inherit;font-size:20px;padding:12px 10px;border-radius:12px;border:0;color:var(--ink);background:var(--cream);min-height:56px;max-width:45%}
+select.other{background:var(--gold)}
+.hint{font-size:16px}
+.err{background:#5c1a14;border-radius:12px;padding:12px 14px;font-size:17px}
+
+/* setup */
+#setup{position:fixed;inset:0;overflow:auto;display:flex;align-items:flex-start;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#7a1420,var(--red2));text-align:center;padding:30px 16px}
+.card{background:rgba(0,0,0,.25);border-radius:22px;padding:24px;width:min(640px,96vw);display:flex;flex-direction:column;gap:16px;margin:auto 0}
+.villageRow{display:flex;justify-content:center;margin-top:16px;width:100%}
+.role.villageBtn{width:auto;min-width:46%;min-height:0;padding:12px 22px}
+.roles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.role{background:var(--cream);color:var(--ink);border-radius:16px;padding:20px 10px;font-size:24px;font-weight:800;min-height:110px}
+.role small{display:block;font-size:15px;font-weight:500;opacity:.7;margin-top:6px}
+.role.on{outline:5px solid var(--gold)}
+#room{text-align:center;text-transform:uppercase;letter-spacing:.12em}
+details.lookupX{text-align:left;background:rgba(0,0,0,.2);border-radius:14px;padding:12px 14px}
+details.lookupX summary{font-weight:700;cursor:pointer;padding:6px 0}
+details.lookupX label{display:block;font-size:15px;margin:10px 0 4px;opacity:.85}
+
+/* lists */
+.list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.item{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:14px;padding:12px 14px;min-height:64px}
+.item .who{flex:1;min-width:0}
+.item .n{display:block;font-size:26px;font-weight:700;overflow-wrap:anywhere}
+.item .extra{display:block;font-size:18px;opacity:.9;margin-top:2px}
+.item .tm{font-size:18px;opacity:.7;font-variant-numeric:tabular-nums}
+.item .x{background:rgba(255,255,255,.1);border-radius:10px;padding:10px 14px;font-size:16px;min-height:48px}
+.side{display:flex;flex-direction:column;align-items:stretch;gap:8px;flex:none}
+.status{border-radius:12px;padding:10px 14px;font-weight:900;font-size:18px;text-align:center;white-space:nowrap;letter-spacing:.02em}
+.status.waiting{background:var(--gold);color:var(--ink);animation:pulseW 2s ease-in-out infinite}
+.status.seen{background:var(--green);color:#fff}
+@keyframes pulseW{50%{box-shadow:0 0 0 6px rgba(255,215,106,.25)}}
+@media (prefers-reduced-motion:reduce){.status.waiting{animation:none}}
+#eList .item.doneElf{background:#22301f}
+.flash{animation:flash 1.4s ease-out}
+@keyframes flash{from{background:var(--gold);color:var(--ink)}}
+.brand{display:flex;align-items:center;gap:14px}
+.village{margin-left:auto;display:flex;align-items:center;gap:10px;background:#ffd54f;color:#1b1410;border-radius:14px;padding:6px 14px 6px 12px;line-height:1.1}
+.village.full{background:#c62828;color:#fff}
+.village b{font-size:40px;font-weight:900;font-variant-numeric:tabular-nums}
+.village span{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.brand .logo{width:clamp(64px,8vw,92px);height:auto;flex:none;transform:rotate(-6deg)}
+.setupLogo{width:176px;height:auto;margin:-84px auto -6px}
+#setup .card{margin-top:60px}
+.empty::before{content:"";display:block;width:110px;height:110px;margin:0 auto 12px;background:url(lwp-logo-320.png) center/contain no-repeat;opacity:.35}
+.empty{padding:30px 10px;text-align:center;font-size:22px;opacity:.6}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.count{font-size:clamp(18px,2.4vw,26px);font-weight:700;opacity:.85}
+
+/* Elf HQ: search results */
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{background:rgba(255,255,255,.1);border-radius:12px;padding:12px 16px;font-weight:700;font-size:18px;min-height:52px}
+.tab.dev{border:2px dashed rgba(255,215,106,.6);background:transparent}
+.tab.on{background:var(--cream);color:var(--ink)}
+.panel{background:#261d18;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.bk{background:var(--card2);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.bk h3{margin:0;font-size:24px}
+.bkTop{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.slotBadge{background:var(--gold);color:var(--ink);border-radius:14px;padding:6px 14px;text-align:center;line-height:1.05;flex:none}
+.slotBadge small{display:block;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.slotBadge b{font-size:32px;font-weight:900;font-variant-numeric:tabular-nums}
+.slotBadge.early{background:#c62828;color:#fff}
+.refTip{margin:0;font-size:16px;background:rgba(255,215,106,.12);border-left:4px solid var(--gold);border-radius:8px;padding:10px 12px;color:var(--cream)}
+.refTip b{color:var(--gold)}
+.mono{font-family:ui-monospace,Menlo,monospace;letter-spacing:.03em}
+.bk .meta{font-size:16px;color:rgba(251,243,223,.75)}
+.bk .meta .early{color:#fff;background:#c62828;font-weight:800;border-radius:8px;padding:3px 8px;opacity:1}
+.kid{display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.2);border-radius:12px;padding:10px 12px;min-height:56px;text-align:left;width:100%}
+.kid .box{width:30px;height:30px;border-radius:8px;border:3px solid var(--cream);flex:none;display:grid;place-items:center;font-weight:900}
+.kid.on .box{background:var(--green);border-color:var(--green)}
+.kid.on .box::after{content:"✓";color:#fff}
+.kid .kn{font-size:22px;font-weight:700}
+.kid .kw{font-size:17px;opacity:.8}
+.kid.done{opacity:.5}
+.kid.done .box{border-style:dashed}
+.kidRow{display:grid;grid-template-columns:2fr 1fr 3fr auto;gap:8px;align-items:center}
+.kidRow .rm{background:rgba(255,255,255,.1);border-radius:10px;min-height:48px;padding:0 14px}
+@media (max-width:640px){.kidRow{grid-template-columns:1fr 1fr}.kidRow input:nth-child(3){grid-column:1/-1}}
+
+/* Grotto */
+#grotto .wrap{max-width:1100px}
+#santaView{padding:20px clamp(14px,3vw,36px) 0;max-width:1100px;margin:0 auto;min-height:100vh;min-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column}
+#santaView[hidden]{display:none}
+#svWithWrap{margin-top:auto;position:sticky;bottom:0;background:#1b1512;padding:4px 0 20px;box-shadow:0 -14px 18px -6px #1b1512;z-index:2}   /* With Santa now: always pinned to the bottom of the screen */
+.svTop{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.svTop img{width:60px;height:60px} .svTop h1{font-size:clamp(26px,4vw,40px)}
+.svClock{margin-left:auto;font-size:clamp(24px,3.4vw,36px);font-weight:800;font-variant-numeric:tabular-nums}
+#santaView .tvLate{background:#e65100;color:#fff;font-weight:900;border-radius:10px;padding:6px 12px;font-size:18px}
+.svSectionLabel{font-size:15px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:0 0 6px}
+.svSectionLabel.withLbl{color:var(--green);margin-top:14px}
+#svPrev{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#svPrev .svCard{margin-bottom:0;border-color:rgba(31,138,60,.55)}
+#svNow .svCard + .svCard{border-width:3px}
+.svCard{background:rgba(255,215,106,.12);border:4px solid var(--gold);border-radius:22px;padding:22px 24px;margin-bottom:16px}
+.svCard.prev{border-color:rgba(255,215,106,.35);background:rgba(255,255,255,.04);padding:14px 18px}
+.svState{font-size:16px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.svState.seen{color:var(--green)}
+.svName{font-size:clamp(32px,5.4vw,56px);font-weight:900;line-height:1.05;margin:6px 0 12px}
+.svCard.prev .svName{font-size:clamp(22px,3.2vw,30px);margin:4px 0 6px}
+.svKids{display:flex;flex-direction:column;gap:10px}
+.svKid{background:rgba(0,0,0,.28);border-radius:14px;padding:12px 16px}
+.svKid b{font-size:clamp(28px,4.4vw,44px);font-weight:900}
+.svKid .age{font-size:clamp(20px,3vw,30px);font-weight:800;color:var(--gold);margin-left:12px}
+.svKid .wish{display:block;font-size:clamp(20px,2.8vw,28px);margin-top:4px}
+.svCard.prev .svKid{padding:6px 12px} .svCard.prev .svKid b{font-size:22px} .svCard.prev .svKid .age{font-size:18px} .svCard.prev .svKid .wish{font-size:17px}
+.svEmpty{font-size:24px;opacity:.75;padding:40px 0;text-align:center}
+.svNext{font-size:clamp(20px,2.6vw,26px);font-weight:700;background:rgba(0,0,0,.28);border-left:6px solid var(--green);border-radius:14px;padding:12px 16px 14px;margin:6px 0 18px}
+.svNext b{color:var(--gold)}
+.svNextLabel{font-size:14px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--green);margin-bottom:4px}
+.svMore{font-weight:600;opacity:.75}
+.svNextKids{font-size:.85em;font-weight:600;margin-top:6px;display:flex;flex-direction:column;gap:3px}
+#svNext{background:rgba(31,138,60,.22);border:4px solid #2fbf5a;border-radius:20px;padding:16px 22px 18px;font-size:clamp(22px,3vw,30px);box-shadow:0 0 0 4px rgba(47,191,90,.18),0 0 28px rgba(47,191,90,.25)}
+#svNext .svNextLabel{display:table;background:#2fbf5a;color:#0d2414;font-size:clamp(16px,1.9vw,20px);padding:5px 14px;border-radius:9px;margin-bottom:10px}
+#svNext b{display:inline;font-size:clamp(28px,4vw,42px);font-weight:900;color:var(--gold)}
+#svNext .svNextKids{font-size:.95em;font-weight:700;margin-top:10px;gap:6px}
+.svPopNext{text-align:center;font-size:clamp(20px,2.8vw,30px);font-weight:700;margin-top:3vh;opacity:.9}
+.svPopNext b{color:var(--gold)}
+.svSwitch{display:block;margin:0 auto 10px;font-size:15px}
+#svPop{position:fixed;inset:0;z-index:9;overflow:auto;background:radial-gradient(ellipse at 50% 30%,#b0202c,#4a0a10);padding:5vh 5vw;animation:tvIn .5s ease-out}
+.svPopLbl{font-size:clamp(22px,3vw,32px);font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);text-align:center}
+#svPop .svName{text-align:center;font-size:clamp(40px,7vw,80px)}
+#svPop .svKid b{font-size:clamp(34px,5.4vw,60px)}
+#gList .item{background:var(--green);min-height:76px;cursor:pointer;align-items:flex-start}
+#gList .item .num,#gList .item .tm{padding-top:12px}
+#gList .item .sub{display:block;font-size:clamp(16px,2vw,20px);opacity:.85;margin-top:2px}
+#gList .item .kids{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+#gList .item .k{background:rgba(0,0,0,.18);border-radius:10px;padding:8px 12px;font-size:clamp(20px,2.6vw,28px)}
+#gList .item .k b{font-weight:800}
+#gList .item .k .age{opacity:.85}
+#gList .item .k .wish{display:block;font-size:.8em;opacity:.95}
+.inBtn{background:var(--cream);color:var(--ink);font-weight:800;font-size:clamp(18px,2.2vw,24px);border-radius:14px;padding:14px 20px;min-height:60px;white-space:nowrap;align-self:center}
+#gList .item.seen .inBtn{background:rgba(255,255,255,.15);color:var(--cream);font-weight:700}
+#gList .item .n{font-size:clamp(28px,4vw,46px)}
+#gList .item .extra{font-size:clamp(18px,2.4vw,26px)}
+#gList .item .num{font-size:20px;font-weight:800;opacity:.75;min-width:2.2em;font-variant-numeric:tabular-nums}
+#gList .item .tm{text-align:center;line-height:1.05;font-size:clamp(28px,3.8vw,42px);font-weight:900;font-variant-numeric:tabular-nums;opacity:1;min-width:4.2em}
+#gList .item .tm small{display:block;font-size:14px;opacity:.85;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
+#gList .item .tm.booked{background:var(--gold);color:var(--ink);border-radius:14px;padding:8px 12px;align-self:center}
+#gList .item .tm.booked.over{background:#c62828;color:#fff;animation:pulseR 1.6s ease-in-out infinite}
+@keyframes pulseR{50%{box-shadow:0 0 0 7px rgba(198,40,40,.35)}}
+@media (prefers-reduced-motion:reduce){#gList .item .tm.booked.over{animation:none}}
+#gList .item .tm.booked.none{background:rgba(255,255,255,.15);color:var(--cream)}
+#gList .item.seen .tm.booked{background:rgba(255,255,255,.18);color:var(--cream)}
+.late{display:inline-block;background:#e65100;color:#fff;font-weight:800;font-size:15px;border-radius:8px;padding:3px 8px;margin-top:6px}
+#lateBanner{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:15;background:#e65100;color:#fff;border-radius:16px;padding:14px 18px;display:flex;gap:14px;align-items:center;box-shadow:0 12px 40px rgba(0,0,0,.55);max-width:94vw;font-size:clamp(18px,2.4vw,24px);font-weight:700;animation:paIn .25s ease-out}
+#lateBanner button{background:rgba(255,255,255,.2);border-radius:10px;padding:10px 14px;font-weight:800;min-height:48px}
+#gList .item.seen{background:#3a302a;opacity:.6}
+/* where they are in their window */
+#gList .item.st-early{background:#4a4f57}
+#gList .item.st-now{background:var(--green)}
+#gList .item.st-ending{background:#0e4f24;box-shadow:inset 0 0 0 4px #ff9800}
+#gList .item.st-over{background:#a51d1d}
+#gList .item .wstate{display:block;font-size:clamp(16px,2vw,20px);font-weight:800;margin-top:4px}
+#gList .item.st-over .tm.booked.over{background:#5e0b0b}
+#gList .item.isNext{outline:4px solid var(--cream);outline-offset:-4px}
+/* Next in */
+.lateBar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0 0;font-weight:800;font-size:16px}
+.lateBar button{background:#2c231d;color:#fff;border:2px solid #5a4a3f;border-radius:10px;font:inherit;font-weight:900;padding:6px 14px;min-width:56px}
+.lateBar b{min-width:92px;text-align:center;font-size:18px}
+.lateSug{display:inline-flex;align-items:center;gap:8px;background:rgba(230,81,0,.18);border:2px solid #e65100;border-radius:10px;padding:3px 4px 3px 10px;font-weight:800;font-size:15px;white-space:nowrap}
+.lateSug button{background:#e65100;color:#fff;border:0;border-radius:8px;font:inherit;font-weight:900;padding:4px 12px;min-width:0}
+.lateBar small{font-size:13px;font-weight:600;opacity:.7}
+.lateBar.on b{background:#e65100;color:#fff;border-radius:10px;padding:5px 10px}
+.runLate{margin-top:12px;background:#e65100;color:#fff;font-weight:900;font-size:20px;border-radius:12px;padding:10px 14px}
+.key{display:flex;gap:8px;flex-wrap:wrap}
+.key span{border-radius:999px;padding:6px 12px;font-size:15px;font-weight:800}
+.k-early{background:#4a4f57}.k-now{background:var(--green)}.k-ending{background:#0e4f24;box-shadow:inset 0 0 0 3px #ff9800}.k-over{background:#a51d1d}
+#gList .item .arr{display:block;font-size:13px;font-weight:700;opacity:.85;margin-top:4px;text-transform:none;letter-spacing:0}
+.nextCard{border-radius:22px;padding:20px 22px;display:flex;flex-direction:column;gap:14px;background:var(--green);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.nextCard.st-early{background:#4a4f57}.nextCard.st-ending{background:#0e4f24}.nextCard.st-over{background:#a51d1d}
+/* compact rows so 6–8 families fit on one screen under the Next card */
+#gList .item{min-height:0;padding:8px 12px;gap:12px;align-items:center}
+#gList .item .n{font-size:clamp(22px,2.8vw,30px);line-height:1.1}
+#gList .item .sub{display:inline;font-size:15px;margin:0 8px 0 0}
+#gList .item .wstate{display:inline;font-size:16px;margin:0 10px 0 0}
+#gList .item .tm.booked{font-size:clamp(22px,2.8vw,28px);padding:4px 10px;min-width:0;border-radius:10px}
+#gList .item .tm small{font-size:11px;margin:0}
+#gList .item .arr{font-size:11px;margin-top:1px}
+#gList .item .inBtn{min-height:48px;padding:8px 14px;font-size:clamp(16px,1.9vw,20px)}
+#gList .item .kids{margin-top:6px}
+#gList .item .k{font-size:clamp(17px,2vw,22px);padding:6px 10px}
+.nextCard{padding:16px 18px;gap:10px}
+.ncKid{padding:8px 12px;font-size:clamp(20px,2.5vw,26px)}
+.ncIn{min-height:72px;padding:12px}
+.nextTag{display:inline-block;background:var(--cream);color:var(--ink);font-size:13px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;border-radius:6px;padding:2px 8px;margin-right:10px;vertical-align:middle}
+#gList .item.isNext{outline:3px solid var(--cream);outline-offset:-3px}
+/* iPad on its side: a little tighter so 8 families fit without scrolling */
+@media (orientation:landscape) and (max-height:900px){
+  #grotto .wrap{gap:10px;padding-top:max(10px,env(safe-area-inset-top))}
+  #grotto h1{font-size:36px}
+  #grotto .brand .logo{width:54px}
+  #gList{gap:6px}
+  #gList .item{padding:5px 12px}
+  #gList .item .n{font-size:24px}
+  #gList .item .tm.booked{font-size:22px;padding:3px 10px}
+  #gList .item .inBtn{min-height:44px}
+}
+.seenTab{list-style:none;margin-top:6px}
+.seenToggle{width:100%;text-align:left;background:#22301f;color:var(--cream);border-radius:14px;padding:14px 16px;font-size:20px;font-weight:800;min-height:56px}
+#setupMsg.bad{background:#b71c1c;color:#fff;border-radius:12px;padding:12px;font-size:17px;font-weight:700}
+#codeBanner{position:fixed;left:0;right:0;top:0;z-index:12;background:#b71c1c;color:#fff;padding:14px 18px max(14px,env(safe-area-inset-top));font-size:19px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.flagTag{display:inline-block;font-size:13px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 8px;margin-right:8px;vertical-align:middle;border:2px solid #fff}
+.flagTag.late{background:#e65100;color:#fff}
+.flagTag.onday{background:#1565c0;color:#fff}
+.kidLine{display:flex;gap:8px;align-items:stretch}
+.kidLine .kid{flex:1}
+.kidRm{background:rgba(255,255,255,.1);border-radius:12px;min-width:52px;font-size:20px;font-weight:800}
+.addedTag{display:inline-block;background:var(--gold);color:var(--ink);font-size:12px;font-weight:900;text-transform:uppercase;border-radius:6px;padding:1px 6px;margin-left:8px;vertical-align:middle}
+.linkBtn{background:transparent;color:var(--gold);font-weight:800;font-size:18px;padding:10px 4px;text-align:left;min-height:44px}
+.addKid{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.addKid input{flex:1;min-width:120px}
+.listHead{list-style:none;font-size:15px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;opacity:.7;margin:8px 0 0}
+.ncTop{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.ncLabel{font-size:16px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.ncName{font-size:clamp(34px,5vw,56px);font-weight:900;line-height:1.05}
+.ncState{font-size:clamp(18px,2.4vw,24px);font-weight:800;margin-top:6px}
+.ncSlot{background:var(--gold);color:var(--ink);border-radius:16px;padding:10px 16px;text-align:center;line-height:1.05;flex:none}
+.ncSlot small{display:block;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.ncSlot b{font-size:clamp(34px,4.6vw,50px);font-weight:900;font-variant-numeric:tabular-nums}
+.ncKids{display:flex;flex-direction:column;gap:6px}
+.ncKid{background:rgba(0,0,0,.2);border-radius:12px;padding:10px 14px;font-size:clamp(22px,2.8vw,30px)}
+.ncKid b{font-weight:900}.ncKid .w{display:block;font-size:.75em;opacity:.95}
+.ncIn{background:var(--cream);color:var(--ink);font-weight:900;font-size:clamp(26px,3.6vw,38px);border-radius:18px;padding:18px;min-height:84px}
+#gList .item.seen .n{text-decoration:line-through;text-decoration-thickness:2px}
+
+/* bottom bar */
+.bar.tvHide{display:none}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px max(10px,env(safe-area-inset-bottom));background:rgba(20,15,12,.94);font-size:14px}
+.conn{display:flex;align-items:center;gap:8px;opacity:.85}
+.dot{width:12px;height:12px;border-radius:50%;background:#aaa;flex:none}
+.dot.ok{background:#5be37d}.dot.warn{background:#ffb020}.dot.bad{background:#ff6b5b}
+.cog{background:transparent;opacity:.6;padding:8px;font-size:14px}
+.cog.out{opacity:1;background:rgba(255,255,255,.12);border-radius:10px;padding:10px 14px;margin-left:6px;font-weight:700}
+.callBtn{background:var(--gold);color:var(--ink);font-weight:900;font-size:clamp(17px,2vw,22px);border-radius:14px;padding:8px 16px;min-height:48px;white-space:nowrap;align-self:center;margin-right:8px}
+.callBtn.again{background:rgba(255,255,255,.16);color:var(--cream);font-weight:700}
+.calledTag{display:inline-block;background:var(--gold);color:var(--ink);font-size:13px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 8px;margin-right:8px;vertical-align:middle}
+#gList .item.called{box-shadow:inset 0 0 0 4px var(--gold)}
+.eCall{font-size:16px;min-height:40px;padding:6px 12px;margin:0}
+.eIn{font-size:16px;min-height:40px;padding:6px 12px}
+#eList .item.isNextElf{box-shadow:inset 0 0 0 3px var(--gold)}
+.eCalled{color:var(--gold);font-weight:800}
+.eBumped{color:#ffb74d;font-weight:800}
+.missTag{display:inline-block;background:#e65100;color:#fff;font-size:13px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;border-radius:6px;padding:2px 8px;margin:0 8px 4px 0;vertical-align:middle}
+.svCard .missTag{font-size:14px;margin:6px 0 0}
+.bumpBtn{position:relative;overflow:hidden;background:rgba(255,255,255,.1);color:var(--cream);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:800;min-height:44px;border:2px solid rgba(255,183,77,.7);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+.bumpBtn::before{content:'';position:absolute;inset:0;background:rgba(255,183,77,.55);transform:scaleX(0);transform-origin:left;z-index:-1}
+.bumpBtn{isolation:isolate}
+.callRow{display:flex;gap:8px;align-items:stretch}
+.callRow>button{flex:1;margin:0;align-self:stretch}
+.side>.inBtn{align-self:stretch}
+.bumpBtn.holding::before{transform:scaleX(1);transition:transform 1s linear}
+/* TV screen */
+#tv{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 0%,#7a1420 0%,#3d0a10 55%,#1b0d0b 100%);color:var(--cream);overflow:hidden;font-size:2vw}
+#tv .tvTop{display:flex;align-items:center;gap:1.4vw;padding:2vh 3vw}
+#tv .tvTop img{width:7vw;height:7vw}
+#tv .tvTop h1{font-size:4.2vw}
+#tv .tvRight{margin-left:auto;display:flex;align-items:center;gap:1.6vw}
+#tv .tvLate{background:#e65100;color:#fff;font-weight:900;font-size:2vw;border-radius:1vw;padding:.8vh 1.2vw}
+#tv .tvClock{font-size:3.6vw;font-weight:800;font-variant-numeric:tabular-nums;opacity:.9}
+#tv .tvMain{display:grid;grid-template-columns:1.7fr 1fr;gap:2.5vw;padding:1vh 3vw;height:calc(100vh - 13vw - 6vh)}
+#tv .tvLbl{font-size:1.7vw;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:1.4vh}
+#tv .tvNow{display:flex;flex-direction:column;gap:1.6vh}
+#tv .tvCall{background:rgba(255,215,106,.14);border:.35vw solid var(--gold);border-radius:1.6vw;padding:2.2vh 2vw}
+#tv .tvCall b{display:block;font-size:4.6vw;line-height:1.05}
+#tv .tvCall span{font-size:1.8vw;opacity:.85}
+#tv .tvCall.old{border-color:rgba(255,215,106,.45);background:rgba(255,255,255,.05)}
+#tv .tvCall.old b{font-size:3.2vw}
+#tv .tvNext{background:rgba(0,0,0,.25);border-radius:1.6vw;padding:2.2vh 2vw}
+#tv .tvNext ol{margin:0;padding-left:2.6vw;font-size:2.6vw;line-height:1.55;font-weight:700}
+#tv .tvNext p{font-size:1.5vw;opacity:.75;margin-top:2vh}
+#tv .tvNote{position:absolute;left:0;right:0;bottom:2.2vh;text-align:center;font-size:1.5vw;font-weight:700;opacity:.75}
+#tv .tvEmpty{font-size:2.6vw;opacity:.7;padding:4vh 0}
+#tvVid{position:absolute;inset:0;z-index:5;overflow:hidden;
+  background:
+    repeating-linear-gradient(45deg,rgba(255,247,230,.9) 0 2.2vh,var(--red) 2.2vh 4.4vh),
+    linear-gradient(160deg,var(--red2),var(--red) 60%,var(--green2))}
+#tvVid::before{content:"";position:absolute;inset:0;background:
+    radial-gradient(circle at 20% 22%,rgba(255,215,106,.9) 0,rgba(255,215,106,.9) .35vw,transparent .45vw),
+    radial-gradient(circle at 78% 68%,rgba(255,215,106,.85) 0,rgba(255,215,106,.85) .3vw,transparent .4vw),
+    radial-gradient(circle at 35% 85%,rgba(255,215,106,.8) 0,rgba(255,215,106,.8) .25vw,transparent .35vw),
+    radial-gradient(circle at 88% 18%,rgba(255,215,106,.8) 0,rgba(255,215,106,.8) .3vw,transparent .4vw),
+    radial-gradient(circle at 55% 42%,rgba(255,255,255,.85) 0,rgba(255,255,255,.85) .2vw,transparent .3vw);
+  mix-blend-mode:normal}
+#tvVid video{position:absolute;left:3.2vw;top:0;width:calc(100% - 6.4vw);height:calc(100% - var(--stripH,14vh));object-fit:contain;background:transparent}
+#tvVid .tvStrip{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:2vw;padding:1.4vh 3vw;background:linear-gradient(90deg,rgba(92,13,20,.94),rgba(158,27,37,.9));border-top:.3vw solid var(--gold)}
+#tvVid .sLbl{font-size:1.5vw;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);white-space:nowrap;display:inline-flex;align-items:center;gap:.5vw}
+#tvVid .sLbl .hatIcon{width:1.6vw;height:1.6vw;color:#c62828;flex:none}
+#tvVid .sName{font-size:3.4vw;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tvVid .sName.none{font-size:2.2vw;font-weight:700;opacity:.85}
+#tvVid .sNext{font-size:1.6vw;opacity:.85;margin-left:auto;text-align:right;max-width:38vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tvVid .sLate{background:#e65100;color:#fff;font-weight:900;font-size:1.5vw;border-radius:.8vw;padding:.6vh 1vw;white-space:nowrap}
+#tvVid .sClock{font-size:2.4vw;font-weight:800;font-variant-numeric:tabular-nums}
+#tvPop{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at 50% 40%,#b0202c,#4a0a10);animation:tvIn .6s ease-out}
+#tvPop .pLbl{font-size:3vw;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);display:inline-flex;align-items:center;gap:.8vw}
+#tvPop .pLbl .hatIcon{width:3vw;height:3vw;color:#c62828;flex:none}
+#tvPop .pName{font-size:9vw;font-weight:900;line-height:1.02;margin:3vh 4vw;text-shadow:0 .4vw 2vw rgba(0,0,0,.4)}
+#tvPop .pSub{font-size:3.2vw;font-weight:700}
+@keyframes tvIn{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+#tvStyle{font-size:14px;min-height:0;padding:4px 8px;max-width:none}
+#unlock{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center}
+#peerAlert{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px}
+.paCard{background:#b71c1c;border-radius:24px;padding:28px;width:min(560px,94vw);text-align:center;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:paIn .25s ease-out}
+.paCard h2{font-size:clamp(24px,3.6vw,36px)}
+.paCard p{font-size:20px}
+.paIcon{width:64px;height:64px;border-radius:50%;background:var(--cream);color:#b71c1c;font-size:44px;font-weight:900;line-height:64px;margin:0 auto}
+@keyframes paIn{from{transform:scale(.9);opacity:0}}
+#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--cream);color:var(--ink);font-weight:700;padding:14px 22px;border-radius:14px;z-index:8;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- one-off setup on each iPad -->
+<section id="setup" hidden>
+  <div class="card">
+    <img class="setupLogo" src="lwp-logo-320.png" alt="Lincolnshire Wildlife Park" width="150" height="150">
+    <h1>Grotto Check-in</h1>
+    <h2>Which screen is this?</h2>
+    <div class="roles">
+      <button class="role" data-role="elf" type="button">Elf HQ<small>checks in &amp; calls</small></button>
+      <button class="role" data-role="grotto" type="button">Grotto<small>Santa’s list</small></button>
+      <button class="role" data-role="tv" type="button">TV screen<small>calls families up</small></button>
+    </div>
+    <p class="muted">Room code: the same code on both iPads and the TV. It also unlocks the bookings.</p>
+    <input id="room" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code">
+    <p class="hint" id="setupMsg"></p>
+    <button id="start" class="go" type="button" disabled>Start</button>
+    <div class="villageRow"><button class="role villageBtn" data-role="village" type="button">Village TV<small>video + who’s called</small></button></div>
+  </div>
+</section>
+
+<!-- Elf HQ iPad -->
+<section id="elf" hidden>
+  <div class="wrap">
+    <div class="brand"><img class="logo" src="lwp-logo-160.png" srcset="lwp-logo-160.png 1x, lwp-logo-320.png 2x" alt="Lincolnshire Wildlife Park" width="72" height="72"><h1>Elf HQ check-in</h1><div class="village" id="eVillage" aria-live="polite"><b id="eVillageN">0</b><span>groups in<br>the village</span></div></div>
+    <div class="tabs" role="tablist">
+      <button class="tab" data-tab="find" type="button">Find booking</button>
+      <button class="tab" data-tab="day" type="button">+ Booked on the day</button>
+      <button class="tab" data-tab="quick" type="button">Quick add</button>
+      <button class="tab dev" data-tab="dev" type="button">Dev</button>
+    </div>
+    <div class="lateBar" id="lateBar"><span>Grotto running behind</span><button type="button" id="lateDown" aria-label="5 minutes less">−5</button><b id="lateN">On time</b><button type="button" id="lateUp" aria-label="5 minutes more">+5</button><span class="lateSug" id="lateSug" hidden><span id="lateSugTxt"></span><button type="button" id="lateSugUse">Use it</button></span><small id="lateNote">moves every family’s time back; the grotto and TV show it</small></div>
+
+    <div class="panel" data-panel="find">
+      <div class="row"><input id="q" placeholder="Surname or booking number" autocapitalize="words" autocomplete="off" spellcheck="false" enterkeyhint="search"><select id="day" aria-label="Day"></select></div>
+      <p class="hint muted" id="qHint"></p>
+      <div id="results" class="list"></div>
+    </div>
+
+    <div class="panel" data-panel="day" hidden>
+      <div class="row"><input id="dFirst" class="sm" placeholder="Booker's first name" autocapitalize="words" autocomplete="off"><input id="dSurname" class="sm" placeholder="Surname" autocapitalize="words" autocomplete="off"></div>
+      <div class="row"><label class="hint" for="dSlot" style="white-space:nowrap">Booked time</label><select id="dSlot" class="sm"><option value="">None – walked up</option></select></div>
+      <p class="hint muted">If they can show a booking email with a time on it, pick that time. Otherwise leave it as none.</p>
+      <div id="dKids" class="list"></div>
+      <button class="ghost" id="dMore" type="button">+ another child</button>
+      <div class="row">
+        <button class="go green" id="dIn" type="button">Add &amp; check in</button>
+        <button class="ghost" id="dOnly" type="button">Add only (coming later)</button>
+      </div>
+      <p class="hint muted" id="dHint"></p>
+    </div>
+
+    <div class="panel" data-panel="dev" hidden>
+      <p class="hint">Test bookings for today, to try out search, the early warning and the late alert. They're marked TEST everywhere and only last for today.</p>
+      <div class="row"><input id="tFirst" class="sm" value="Test" autocomplete="off"><input id="tSurname" class="sm" placeholder="Surname, e.g. Testfamily" autocomplete="off"></div>
+      <div class="row"><label class="hint" for="tSlot" style="white-space:nowrap">Booked slot</label><input id="tSlot" class="sm" type="time" step="900"></div>
+      <div class="row"><input id="tKids" class="sm" value="Ruby 6 Unicorn, Alfie 4 Dinosaur" autocomplete="off"></div>
+      <p class="hint muted">Children: name, age, wish – separate children with commas.</p>
+      <div class="row">
+        <button class="go" id="tAdd" type="button">Add test booking</button>
+        <button class="ghost" id="tClear" type="button">Remove today’s test bookings</button>
+      </div>
+      <h2 style="margin-top:8px">Demo</h2>
+      <p class="hint">Adds 5 demo families timed around right now, to show every colour: one past its window, one in its last minutes, one in its window, one early, and one who’s already seen Santa.</p>
+      <div class="row">
+        <button class="go green" id="demoAdd" type="button">Add demo families</button>
+        <button class="ghost" id="demoClear" type="button">Remove demo families</button>
+      </div>
+      <p class="hint muted" id="tHint"></p>
+      <h2 style="margin-top:8px">Day's timings</h2>
+      <p class="hint">Downloads a spreadsheet (CSV) of a day's check-ins: booked slot, children, arrived, every call time, went in, waits, push backs and missed calls. “Every event” is every single tap of the day to the second (no names). This iPad keeps 14 days – download after each day.</p>
+      <div class="row"><select id="xDay" class="sm"></select><button class="go" id="xNames" type="button">Everything (with names)</button><button class="ghost" id="xGo" type="button">No names</button><button class="ghost" id="xAll" type="button">Every event</button></div>
+      <p class="hint muted">“Everything (with names)” is one spreadsheet: booker, booking number, children’s names and ages, and every timing for each group – every call, push back, They’re in and undo, to the second – for looking up a family’s wait if there’s a complaint. Keep it on park devices only. Use “No names” for sharing the numbers.</p>
+    </div>
+
+    <div class="panel" data-panel="quick" hidden>
+      <form class="row" id="addForm" autocomplete="off">
+        <input id="nameIn" placeholder="Booker's name, e.g. Sarah Smith" autocapitalize="words" spellcheck="false" enterkeyhint="send">
+        <button class="go green" type="submit">Check in</button>
+      </form>
+      <p class="hint muted">Name only, no children, ages or wishes. For when it's busy.</p>
+    </div>
+
+    <div class="head"><h2>Checked in today</h2><span class="count" id="eCount"></span></div>
+    <ul class="list" id="eList"></ul>
+  </div>
+</section>
+
+<!-- Grotto iPad -->
+<section id="grotto" hidden>
+  <!-- Santa's view: the grotto iPad on a stand. Elf HQ calls groups; this shows the children's names, ages and wishes -->
+  <div id="santaView">
+    <div class="svTop"><img src="lwp-logo-160.png" srcset="lwp-logo-160.png 1x, lwp-logo-320.png 2x" alt="" width="72" height="72"><h1>Santa’s list</h1><span class="tvLate" id="svLate" hidden></span><span class="svClock" id="svClock"></span></div>
+    <div class="svSectionLabel">📣 Called – should be waiting outside</div>
+    <div id="svNow"></div>
+    <div class="svNext" id="svNext"></div>
+    <button class="ghost svSwitch" id="svToList" type="button">Show the full list</button>
+    <div id="svWithWrap"><div class="svSectionLabel withLbl">With Santa now</div><div id="svPrev"></div></div>
+  </div>
+  <div id="svPop" hidden><div class="svPopLbl">🎅 Coming in now</div><div id="svPopBody"></div><div class="svPopNext" id="svPopNext"></div></div>
+  <div class="wrap" id="gListView" hidden>
+    <div class="head"><div class="brand"><img class="logo" src="lwp-logo-160.png" srcset="lwp-logo-160.png 1x, lwp-logo-320.png 2x" alt="Lincolnshire Wildlife Park" width="72" height="72"><h1>In the village</h1></div><span class="count" id="gCount"></span></div>
+    <div class="key" aria-label="Colour key"><span class="k-early">Not due yet</span><span class="k-now">In their window</span><span class="k-ending">Last 5 min</span><span class="k-over">Window over</span></div>
+    <div class="runLate" id="gLate" hidden></div>
+    <div id="gNext" hidden></div>
+    <ul class="list" id="gList"></ul>
+    <div class="head"><span class="muted hint">Elf HQ calls groups and marks them in. These buttons are a back-up.</span><button class="ghost" id="hideSeen" type="button"></button></div>
+    <button class="ghost svSwitch" id="svToSanta" type="button">Back to Santa’s list</button>
+  </div>
+</section>
+
+<!-- TV screen in the village: shows who's being called up (read-only; the grotto iPad calls families) -->
+<section id="tv" hidden>
+  <div class="tvTop"><img src="lwp-logo-320.png" alt="Lincolnshire Wildlife Park" width="140" height="140"><h1>Santa’s Grotto</h1><div class="tvRight"><span class="tvLate" id="tvLate" hidden></span><div class="tvClock" id="tvClock"></div></div></div>
+  <div class="tvMain">
+    <div><div class="tvLbl">Now calling</div><div class="tvNow" id="tvNow"></div></div>
+    <div class="tvNext"><div class="tvLbl">Coming up</div><ol id="tvNextList"></ol><p>Please wait in the village until your name is called.</p></div>
+  </div>
+  <div class="tvNote">Please don’t stand in front of this screen – so everyone can see when they’re called</div>
+  <div id="tvVid" hidden><video id="tvVideo" muted loop autoplay playsinline preload="auto"></video>
+    <div class="tvStrip" id="tvStrip"><span class="sLbl"><svg class="hatIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 19.5C3 14 8 7 14.5 5.3 13.6 4.5 13 3.3 13 2c3 0 6 2.6 6 7 0 5.5-4 10.5-9.5 10.5H3.8c-.6 0-.9-.6-.5-1z" fill="currentColor"/><circle cx="19.5" cy="4.5" r="2" fill="#fff"/></svg>Now calling</span><b class="sName" id="tvSName"></b><span class="sNext" id="tvSNext"></span><span class="sLate" id="tvSLate" hidden></span><span class="sClock" id="tvSClock"></span></div></div>
+</section>
+<div id="tvPop" hidden><div class="pLbl"><svg class="hatIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 19.5C3 14 8 7 14.5 5.3 13.6 4.5 13 3.3 13 2c3 0 6 2.6 6 7 0 5.5-4 10.5-9.5 10.5H3.8c-.6 0-.9-.6-.5-1z" fill="currentColor"/><circle cx="19.5" cy="4.5" r="2" fill="#fff"/></svg>Santa is ready for</div><div class="pName" id="tvPopName"></div><div class="pSub">Please come to the grotto entrance</div></div>
+<div id="unlock" hidden><button class="go" type="button" id="unlockBtn">Tap to start (turns on the chime)</button></div>
+<div id="toast" hidden></div>
+<div id="codeBanner" hidden role="alert">⚠ <b>Wrong room code on this iPad.</b> It doesn’t match the bookings, so it won’t link to the other iPad. Tap <b>Log out</b> and enter the right code.</div>
+<div id="lateBanner" hidden role="alert"><span id="lateTxt"></span><button id="lateOk" type="button">OK</button></div>
+<div id="peerAlert" hidden role="alertdialog" aria-labelledby="paTitle">
+  <div class="paCard">
+    <div class="paIcon">!</div>
+    <h2 id="paTitle"></h2>
+    <p id="paText"></p>
+    <button class="go" id="paOk" type="button">OK</button>
+  </div>
+</div>
+
+<div class="bar" id="bar" hidden>
+  <span class="conn"><span class="dot" id="dot"></span><span id="connTxt">Connecting…</span></span>
+  <span class="conn muted" id="bkInfo"></span>
+  <select id="tvStyle" hidden aria-label="How names show on the TV"><option value="surname">The Smith Group</option><option value="initial">Sarah S.</option><option value="kids">Children’s names</option></select>
+  <span><button class="cog" id="cog" type="button">settings</button><button class="cog out" id="logout" type="button">Log out</button></span>
+</div>
+
+<script>
+(() => {
+/* HOW IT FITS TOGETHER
+   - bookings.enc.json (next to this page on GitHub) holds the grotto bookings, locked with AES-256-GCM.
+     The key comes from the room code (PBKDF2-SHA256), so the file is useless without the code.
+     It's rebuilt from the DigiTickets + Vennersys exports with tools/build_checkin_bookings.py, like names.json for the Nice List.
+   - The iPads talk directly to each other over a WebRTC link (PeerJS's free server only introduces them),
+     so there's no message service, no daily limit and no cost. Every message is locked with the same key.
+       add {id, at, b:{f, n, ref, src, s, d}, k:[[childId, name, age, wish], ...]}   one family checked in
+       booking {...same}   booked on the day, coming later (shows up in searches)
+       del {id}  ·  seen {id, v}  ·  unbook {ids}
+   - Each iPad keeps today's messages; whenever they link up they swap the lot, so a reloaded or reconnected
+     iPad catches up. Each day starts empty by itself. */
+const SALT = 'lwp-grotto-checkin-v1', ITER = 250000;
+const $ = id => document.getElementById(id);
+const store = {get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+const params = new URLSearchParams(location.search);
+let role = params.get('role') || store.get('gc-role');
+let village = role === 'village' || (role === 'tv' && !params.get('role') && store.get('gc-village') === '1');   // Village TV = a TV screen with the looping video behind it
+if (role === 'village') role = 'tv';
+let code = String(params.get('room') || store.get('gc-room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+let key = null, tickTimer = null;
+let hideSeen = store.get('gc-hideSeen') === '1';
+
+const pad = n => String(n).padStart(2, '0');
+const isoOf = ms => { const d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const today = () => isoOf(Date.now());
+const hhmm = ms => new Date(ms).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const fullName = b => [b && b.f, b && b.n].filter(Boolean).join(' ');
+let toastT = null;
+function toast(t){ const b = $('toast'); b.textContent = t; b.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => b.hidden = true, 2600); }
+
+/* ---------- the lock ---------- */
+async function makeKey(c){
+  const base = await crypto.subtle.importKey('raw', enc.encode(c), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt:enc.encode(SALT), iterations:ITER, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt', 'decrypt']);
+}
+async function hubOf(c){   // the grotto iPad's link name: a hash of the room code, so it can't be guessed without it
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('hub-' + HUB + '|' + SALT + '|' + c)));
+  return 'lwp-grotto-' + [...h.slice(0, 14)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function lock(obj){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, enc.encode(JSON.stringify(obj)));
+  return 'e1:' + b64(iv) + ':' + b64(ct);
+}
+async function unlock(s){
+  const [v, iv, ct] = String(s).split(':');
+  if (v !== 'e1') throw new Error('not ours');
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(iv)}, key, unb64(ct))));
+}
+
+/* ---------- bookings file ---------- */
+let bookings = [], bookingsState = 'none', bookingsUpdated = '';
+async function loadBookings(){
+  try {
+    const r = await fetch('bookings.enc.json', {cache:'no-store'});
+    if (r.status === 404){ bookingsState = 'none'; return; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const f = await r.json();
+    const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(f.iv)}, key, unb64(f.data)).catch(() => null);
+    if (!plain){ bookingsState = 'wrongcode'; bookings = []; return; }
+    const j = JSON.parse(dec.decode(plain));
+    bookings = j.bookings || []; bookingsUpdated = j.updated || ''; bookingsState = 'ok';
+  } catch(e){ if (bookingsState !== 'ok') bookingsState = 'offline'; }
+  finally { showBookingsInfo(); }
+}
+function showBookingsInfo(){
+  $('codeBanner').hidden = bookingsState !== 'wrongcode';
+  const t = {ok:'Bookings loaded' + (bookingsUpdated ? ' (updated ' + bookingsUpdated.slice(8, 10) + '/' + bookingsUpdated.slice(5, 7) + ' ' + bookingsUpdated.slice(11, 16) + ')' : ''),
+    wrongcode:'⚠ Room code doesn’t unlock the bookings', offline:'⚠ Couldn’t load bookings', none:'No bookings file yet'}[bookingsState];
+  $('bkInfo').textContent = role === 'elf' || bookingsState === 'wrongcode' ? t : '';
+  if (role === 'elf') fillDays();
+  if (role === 'elf' && !$('q').value) $('qHint').textContent = bookingsState === 'ok' ? 'Surname (2+ letters) or booking number (4+ characters). Pick another day on the right if they’ve come on a different day.'
+    : bookingsState === 'wrongcode' ? 'This room code doesn’t unlock the bookings, so search won’t work. Check the code in settings. Quick add still works.'
+    : 'Bookings aren’t loaded, so search won’t work right now. Quick add and “Booked on the day” still work.';
+}
+
+/* ---------- check-ins: each change is a small message. Each iPad keeps today's messages, and they swap them whenever they link up ---------- */
+const entries = new Map();      // id -> {id, at, b, k:[[cid,name,age,wish]], label, seen, del}
+const dayBookings = new Map();  // on-the-day bookings saved for later: id -> {at, b, k}
+let log = [];                   // today's messages, oldest first. Each has mid (unique) and ts
+const logMids = new Set();
+let runLate = 0;                // minutes the grotto says it's running behind (set on the grotto iPad); pushes every due time back
+function apply(m){
+  if (!m || !m.id) return false;
+  if (m.e === 'booking'){ if (dayBookings.has(m.id)) return false; dayBookings.set(m.id, {at:m.at, b:m.b || {}, k:m.k || []}); return true; }
+  if (m.e === 'unbook'){ (m.ids || []).forEach(i => dayBookings.delete(i)); return true; }
+  if (m.e === 'late'){ runLate = Math.max(0, Math.min(180, Math.round(+m.v || 0))); return true; }
+  let e = entries.get(m.id);
+  if (m.e === 'add'){
+    if (e && e.at) return false;
+    e = Object.assign(e || {seen:false, del:false}, {id:m.id, at:m.at || Date.now(), b:m.b || {}, k:(m.k || []).slice(0, 12), label:String(m.label || '').slice(0, 60)});
+    entries.set(m.id, e); return true;
+  }
+  if (!e){ e = {id:m.id, at:0, b:{}, k:[], label:'', seen:false, del:false}; entries.set(m.id, e); }
+  if (m.e === 'del'){ e.del = true; return true; }
+  if (m.e === 'seen'){ e.seen = !!m.v; e.seenAt = m.v ? (m.ts || Date.now()) : 0; return true; }
+  if (m.e === 'prio'){ e.prio = !!m.v; return true; }
+  if (m.e === 'call'){ e.called = m.v ? (m.ts || Date.now()) : 0; return true; }
+  if (m.e === 'bump'){ if (e.called) e.missed = (e.missed || 0) + 1; e.bump = +m.to || 0; e.called = 0; return true; }   // missed their call: fresh in the queue, but remember they missed it   // moved to a later slot (didn't come when called): back in the queue, no longer called
+  return false;
+}
+const logKey = () => 'gc-log-' + hubId + '-' + today();
+function rebuild(){ entries.clear(); dayBookings.clear(); runLate = 0; log.sort((a, b) => a.ts - b.ts || (a.mid < b.mid ? -1 : 1)); log.forEach(apply); }
+function saveLog(){ store.set(logKey(), JSON.stringify(log)); }
+function loadLog(){
+  try { log = JSON.parse(store.get(logKey()) || '[]'); } catch(e){ log = []; }
+  log = log.filter(m => m && m.mid && isoOf(m.ts) === today());
+  logMids.clear(); log.forEach(m => logMids.add(m.mid)); rebuild();
+  try { const cut = isoOf(Date.now() - 14 * 86400000); Object.keys(localStorage).filter(k => /^gc-log-.*-(\d{4}-\d{2}-\d{2})$/.test(k) && k.slice(-10) < cut).forEach(k => localStorage.removeItem(k)); } catch(e){}   // lists older than 14 days go
+}
+function record(m){   // true if it's new to this iPad
+  if (!m || !m.mid || logMids.has(m.mid) || isoOf(m.ts) !== today()) return false;
+  logMids.add(m.mid);
+  const late = log.length && m.ts < log[log.length - 1].ts;
+  log.push(m); saveLog();
+  if (late) rebuild(); else apply(m);
+  return true;
+}
+const current = () => [...entries.values()].filter(e => e.at && !e.del && isoOf(e.at) === today()).sort((a, b) => a.at - b.at);
+const checkedChildIds = () => new Set(current().flatMap(e => e.k.map(k => k[0])));
+const entryTitle = e => (e.b && e.b.src === 'TEST' ? '[TEST] ' : '') + (fullName(e.b) || e.label || e.k.map(k => String(k[1]).split(/[\s.,]+/)[0]).join(' & ') || 'Family');
+
+/* ---------- the direct link (WebRTC through PeerJS) ----------
+   The grotto iPad is the hub: it registers a fixed name made from a hash of the room code. Elf HQ iPads dial it.
+   PeerJS's free server only introduces them; after that they talk straight to each other, so nothing is counted or limited.
+   Everything sent over the link is still locked with the room code, so anyone without it gets nothing readable. */
+const HUB = 'elf';   // which screen is the hub ('grotto' originally)
+const PEER_OPTS = {debug:0, config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}, {urls:'stun:stun1.l.google.com:19302'}]}};
+{ const ph = params.get('peerhost'); if (ph){ const [h, p] = ph.split(':'); Object.assign(PEER_OPTS, {host:h, port:+p || 9000, path:'/', secure:false}); } }   // for testing only
+let peer = null, hubId = '', linkTimer = null, lastDial = -1e9, awayBody = null, awaySent = false, stopping = false;
+const links = new Map();   // remote peer id -> {c, role, heard}
+const ROLE_NAME = {elf:'Elf HQ iPad', grotto:'Grotto iPad', tv:'TV screen'};
+const isHub = () => role === HUB;   // the hub is the iPad everyone else links to (Elf HQ for now, as the grotto iPad's Wi-Fi is weak)
+const otherName = r => ROLE_NAME[r] || (isHub() ? 'Grotto iPad' : 'Elf HQ iPad');
+function setConn(ok, txt){ $('dot').className = 'dot ' + (ok === true ? 'ok' : ok === 'warn' ? 'warn' : 'bad'); $('connTxt').textContent = txt; }
+function linkedCount(){ let n = 0; links.forEach(L => { if (L.c.open && L.role && L.role !== role) n++; }); return n; }
+function showLink(){
+  if (!peer || peer.destroyed) return setConn(false, 'Not connected');
+  const n = linkedCount();
+  if (n && !isHub()) setConn(true, 'Linked to Elf HQ');
+  else if (n){ let ng = 0, nt = 0; links.forEach(L => { if (L.c.open && L.role === 'grotto') ng++; if (L.c.open && L.role === 'tv') nt++; });
+    setConn(ng ? true : 'warn', (ng ? 'Linked to the Grotto iPad' : 'Grotto iPad not linked') + (nt ? ' + ' + (nt === 1 ? 'TV screen' : nt + ' TV screens') : '')); }
+  else if (peer.disconnected) setConn(false, 'No internet – check-ins are kept here and sent when it’s back');
+  else setConn('warn', isHub() ? 'Waiting for the Grotto iPad and TVs to connect (check-ins are kept here meanwhile)' : 'Looking for Elf HQ…');
+}
+function peerAlert(title, text){ $('paTitle').textContent = title; $('paText').textContent = text; $('peerAlert').hidden = false; }
+$('paOk').onclick = () => $('peerAlert').hidden = true;
+
+async function sendTo(L, obj){ try { if (L.c.open) L.c.send(await lock(obj)); } catch(e){} }
+async function broadcast(obj, except){
+  const body = await lock(obj); let n = 0;
+  links.forEach((L, id) => { if (id !== except && L.c.open){ try { L.c.send(body); n++; } catch(e){} } });
+  return n;
+}
+async function sendLog(L, list){ for (let i = 0; i < list.length; i += 40) await sendTo(L, {t:'sync', log:list.slice(i, i + 40)}); }   // in small batches
+
+function wire(c){
+  c.on('open', async () => {
+    links.set(c.peer, {c, role:null, heard:performance.now()});   // (replaces any older link to the same iPad)
+    const L = links.get(c.peer);
+    await sendTo(L, {t:'hello', from:role});
+    await sendLog(L, log);   // everything this iPad has for today; the other side keeps what it hasn't got
+    showLink();
+  });
+  c.on('data', async d => {
+    let m; try { m = await unlock(d); } catch(e){ return; }   // not locked with our room code: ignore
+    const L = links.get(c.peer) || {c, role:null, heard:0}; links.set(c.peer, L);
+    L.heard = performance.now();
+    if (m.from) L.role = m.from;
+    if (m.t === 'ka') return;
+    if (m.t === 'hello'){ $('peerAlert').hidden = true; showLink(); return; }
+    if (m.t === 'sync' || m.t === 'msg'){
+      const list = m.t === 'sync' ? (m.log || []) : [m.m];
+      const fresh = list.filter(x => record(x));
+      if (!fresh.length) return;
+      scheduleRender();
+      if (role === 'grotto' && gListView && fresh.some(x => x.e === 'add')) chime();
+      if (role === 'tv') tvCalls(fresh);
+      if (isHub()) broadcast({t:'sync', log:fresh}, c.peer);   // the hub passes everything on to the other screens
+      return;
+    }
+    if (m.t === 'bye' || m.t === 'away'){ try { c.close(); } catch(e){} links.delete(c.peer); lastDial = -1e9; showLink(); setTimeout(dial, 1500); }
+    if ((m.t === 'bye' || m.t === 'away') && L.role !== role){
+      if (L.role === 'tv' || role === 'tv'){ showLink(); return; }   // the TV coming and going doesn't need a pop-up
+      if (m.t === 'away') peerAlert('The ' + otherName(L.role) + ' has been closed', 'The app was closed, or the iPad was locked or switched to another app. Open the check-in app on it again.');
+      else peerAlert('The ' + otherName(L.role) + ' has logged out', 'It won’t ' + (role === 'elf' ? 'see new check-ins' : 'send any check-ins') + ' until someone logs it back in with the room code.');
+    }
+  });
+  const gone = () => { if (links.get(c.peer) && links.get(c.peer).c === c) links.delete(c.peer); showLink(); };
+  c.on('close', gone); c.on('error', gone);
+}
+function dial(){   // Elf HQ / TV: (re)connect to the grotto if we're not linked
+  if (isHub() || !peer || peer.destroyed || peer.disconnected || !peer.open) return;
+  for (const L of links.values()) if (L.c.open) return;
+  if (performance.now() - lastDial < 6000) return;   // give the last attempt time to connect
+  lastDial = performance.now();
+  wire(peer.connect(hubId, {reliable:true}));
+}
+function startPeer(){
+  if (peer && !peer.destroyed) return;
+  if (!window.Peer){ setConn(false, 'Couldn’t load the link – check the internet and reopen the app'); return; }
+  peer = isHub() ? new Peer(hubId, PEER_OPTS) : new Peer(PEER_OPTS);
+  peer.on('open', () => { showLink(); dial(); });
+  peer.on('connection', c => wire(c));
+  peer.on('disconnected', () => { showLink(); if (!stopping) setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch(e){} }, 3000); });
+  peer.on('error', err => {
+    const t = err && err.type;
+    if (t === 'unavailable-id'){   // another grotto iPad (or this one's last session) still holds the name
+      setConn(false, 'Another ' + ROLE_NAME[HUB] + ' is open with this room code – retrying…');
+      try { peer.destroy(); } catch(e){} peer = null; if (!stopping) setTimeout(startPeer, 8000); return;
+    }
+    if (t === 'peer-unavailable'){ showLink(); return; }   // grotto not open yet; dial() tries again
+    if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed'){ showLink(); return; }
+    if (t === 'browser-incompatible'){ setConn(false, 'This browser can’t do the direct link – use Safari'); return; }
+    showLink();
+  });
+}
+function stopPeer(){
+  stopping = true; clearInterval(linkTimer);
+  try { peer && peer.destroy(); } catch(e){}
+  peer = null; links.clear(); stopping = false;
+}
+
+async function send(m){
+  m.mid = newId(); m.ts = Date.now(); m.by = role === 'elf' ? 'Elf HQ' : role === 'grotto' ? 'Grotto' : role;
+  record(m); scheduleRender();
+  const n = await broadcast({t:'msg', m, from:role});
+  showLink();
+  if (!n && role === 'elf') toast('Saved – it’ll go to the grotto as soon as they’re linked');
+  return true;
+}
+// A ready-locked "going away" message, so it can go the instant the app is closed (there's no time to lock one then)
+async function prepAway(){ if (key) try { awayBody = await lock({t:'away', from:role}); } catch(e){} }
+function sendAway(){
+  if (window.__SIM) return;   // the simulator's frames don't say goodbye when the page is hidden
+  if (!awayBody || awaySent) return;
+  awaySent = true;
+  links.forEach(L => { try { if (L.c.open) L.c.send(awayBody); } catch(e){} });
+}
+window.addEventListener('pagehide', sendAway);
+document.addEventListener('visibilitychange', () => { if (document.hidden && key && $('setup').hidden) sendAway(); });
+async function sendBye(){ if (key) await broadcast({t:'bye', from:role}); }
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const checkIn = (b, k, label) => send({e:'add', id:newId(), at:Date.now(), b:b || {}, k:k || [], label:label || ''});
+
+/* ---------- Elf HQ ---------- */
+function showTab(t){
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t);
+  if (t === 'dev'){ fillXDays(); if (!$('tSlot').value){ const n = new Date(Date.now() + 30 * 60000); $('tSlot').value = pad(n.getHours()) + ':' + pad(Math.floor(n.getMinutes() / 15) * 15); } return; }
+  if (t === 'find') $('q').focus(); else if (t === 'day'){ if (!$('dKids').children.length) addKidRow(); $('dFirst').focus(); } else $('nameIn').focus();
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+let lastResults = [];
+const dayLabel = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'}); };
+let pickedDay = '';
+const selDay = () => pickedDay || today();
+function fillDays(){
+  const t = today(), days = [...new Set([t, ...bookings.map(b => b.d)])].sort();
+  const sel = $('day'), keep = selDay();
+  sel.replaceChildren(...days.map(d => { const o = el('option', '', (d === t ? 'Today · ' : '') + dayLabel(d)); o.value = d; return o; }));
+  sel.value = days.includes(keep) ? keep : t;
+  sel.classList.toggle('other', sel.value !== t);
+}
+$('day').onchange = () => {
+  pickedDay = $('day').value === today() ? '' : $('day').value;
+  $('day').classList.toggle('other', !!pickedDay);
+  lastResults = search($('q').value); picked.clear(); renderResults(); $('q').focus();
+};
+function search(q){
+  const nq = norm(q), d = selDay();
+  if (nq.length < 2) return [];
+  const pool = bookings.filter(b => b.d === d).map(b => ({key:b.src + '|' + (b.ref || b.n + b.s), b:{f:b.f, n:b.n, ref:b.ref, src:b.src, s:b.s, d:b.d}, k:b.k}))
+    .concat([...dayBookings.entries()].filter(([, v]) => d === today() && isoOf(v.at) === d).map(([id, v]) => ({key:'day|' + id, b:v.b, k:v.k})));
+  return pool.filter(x => { const ns = norm(x.b.n), nr = norm(x.b.ref); return (ns && ns.includes(nq)) || (nq.length >= 4 && nr && nr.includes(nq)); })
+    .sort((a, c) => (norm(c.b.n).startsWith(nq) - norm(a.b.n).startsWith(nq)) || String(a.b.n).localeCompare(c.b.n) || String(a.b.s || '').localeCompare(c.b.s || ''))
+    .slice(0, 20);
+}
+$('q').oninput = () => { lastResults = search($('q').value); picked.clear(); renderResults(); };
+const picked = new Map(), extraKids = new Map(), removedKids = new Map();
+let addingTo = null;
+// minutes until their slot starts, only when looking at today's bookings (another day isn't "early", it's a different day)
+function minsEarly(slot){
+  if (pickedDay || !/^\d{1,2}:\d{2}$/.test(slot || '')) return 0;
+  const [h, m] = slot.split(':').map(Number), now = new Date();
+  return (h * 60 + m) - (now.getHours() * 60 + now.getMinutes());
+}
+const fmtEarly = m => m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60 ? (m % 60) + 'm' : '').trim() : m + ' min';
+function renderResults(){
+  const q = $('q').value.trim();
+  const when = pickedDay ? ' on ' + dayLabel(pickedDay) : ' today';
+  if (q && norm(q).length >= 2 && bookingsState === 'ok') $('qHint').textContent = (lastResults.length ? lastResults.length + (lastResults.length === 1 ? ' booking' : ' bookings') + when
+    : 'No bookings' + when + ' for “' + q + '”. Check the spelling or booking number, or try another day.') + (pickedDay ? ' (not today – checking them in puts them on today’s list)' : '');
+  else if (!q) showBookingsInfo();
+  const done = checkedChildIds();
+  $('results').replaceChildren(...lastResults.map(x => {
+    const card = el('div', 'bk');
+    const top = el('div', 'bkTop'); top.appendChild(el('h3', '', fullName(x.b) || 'No name on booking'));
+    if (x.b.s){ const e15 = minsEarly(x.b.s) > 15; const sb = el('div', 'slotBadge' + (e15 ? ' early' : '')); sb.appendChild(el('small', '', e15 ? 'Booked · early' : 'Booked')); sb.appendChild(el('b', '', x.b.s)); top.appendChild(sb); }
+    card.appendChild(top);
+    const meta = el('div', 'meta');
+    const early = minsEarly(x.b.s);
+    if (early > 15) meta.appendChild(el('span', 'early', fmtEarly(early) + ' early'));   // the slot itself is in the big badge
+    const rest = [x.b.ref && 'Booking ' + x.b.ref, x.b.src].filter(Boolean).join(' · ');
+    if (rest) meta.appendChild(document.createTextNode((early > 15 ? ' · ' : '') + rest));
+    card.appendChild(meta);
+    // children added at the desk, and booked children taken off, for this booking (until it's checked in)
+    if (!extraKids.has(x.key)) extraKids.set(x.key, []);
+    if (!removedKids.has(x.key)) removedKids.set(x.key, new Set());
+    const extras = extraKids.get(x.key), removed = removedKids.get(x.key);
+    const kids = x.k.filter(k => !removed.has(k[0])).concat(extras);
+    if (!picked.has(x.key)) picked.set(x.key, new Set(kids.filter(k => !done.has(k[0])).map(k => k[0])));
+    const set = picked.get(x.key);
+    kids.forEach(k => {
+      const isDone = done.has(k[0]), isExtra = extras.includes(k); if (isDone) set.delete(k[0]);
+      const line = el('div', 'kidLine');
+      const row = el('button', 'kid' + (set.has(k[0]) ? ' on' : '') + (isDone ? ' done' : '')); row.type = 'button'; row.disabled = isDone;
+      row.appendChild(el('span', 'box'));
+      const t = el('span'); t.appendChild(el('span', 'kn', k[1] + (k[2] ? ' (' + k[2] + ')' : '')));
+      if (isExtra) t.appendChild(el('span', 'addedTag', 'added'));
+      t.appendChild(el('span', 'kw', isDone ? ' – already checked in' : ' – ' + (k[3] || 'NA'))); row.appendChild(t);
+      row.onclick = () => { set.has(k[0]) ? set.delete(k[0]) : set.add(k[0]); renderResults(); };
+      line.appendChild(row);
+      if (!isDone){
+        const rm = el('button', 'kidRm', '✕'); rm.type = 'button'; rm.setAttribute('aria-label', 'Take ' + k[1] + ' off this booking');
+        rm.onclick = () => { set.delete(k[0]); if (isExtra) extras.splice(extras.indexOf(k), 1); else removed.add(k[0]); renderResults(); };
+        line.appendChild(rm);
+      }
+      card.appendChild(line);
+    });
+    if (removed.size){
+      const back = el('button', 'linkBtn', removed.size + (removed.size === 1 ? ' child' : ' children') + ' taken off – put back'); back.type = 'button';
+      back.onclick = () => { removed.forEach(id => set.add(id)); removed.clear(); renderResults(); };
+      card.appendChild(back);
+    }
+    // + Add a child
+    const addBox = el('div', 'addKid');
+    if (addingTo === x.key){
+      const n1 = el('input', 'sm'); n1.placeholder = 'Child’s first name'; n1.autocapitalize = 'words'; n1.autocomplete = 'off';
+      const a1 = el('input', 'sm'); a1.placeholder = 'Age'; a1.maxLength = 12; a1.style.maxWidth = '90px';
+      const w1 = el('input', 'sm'); w1.placeholder = 'Wish (optional)'; w1.autocomplete = 'off';
+      const ok = el('button', 'go', 'Add'); ok.type = 'button';
+      const cancel = el('button', 'ghost', 'Cancel'); cancel.type = 'button';
+      ok.onclick = () => {
+        const nm = n1.value.trim(); if (!nm){ n1.focus(); return; }
+        const k = [newId(), nm, a1.value.trim(), w1.value.trim() || 'NA'];
+        extras.push(k); set.add(k[0]); addingTo = null; renderResults();
+      };
+      cancel.onclick = () => { addingTo = null; renderResults(); };
+      [n1, a1, w1].forEach(i => i.onkeydown = ev => { if (ev.key === 'Enter') ok.click(); });
+      addBox.append(n1, a1, w1, ok, cancel);
+      setTimeout(() => n1.focus(), 0);
+    } else {
+      const add = el('button', 'linkBtn', '+ Add a child'); add.type = 'button';
+      add.onclick = () => { addingTo = x.key; renderResults(); };
+      addBox.appendChild(add);
+    }
+    card.appendChild(addBox);
+    const n = set.size;
+    const go = el('button', 'go green', n ? 'Check in ' + (n === 1 ? '1 child' : n + ' children') : (kids.length && kids.every(k => done.has(k[0])) ? 'All checked in' : 'Pick a child'));
+    go.type = 'button'; go.disabled = !n;
+    go.onclick = async () => {
+      go.disabled = true;
+      await checkIn(x.b, kids.filter(k => set.has(k[0])));
+      extraKids.delete(x.key); removedKids.delete(x.key);
+      { const pe = {b:x.b, at:Date.now()}; toast('Checked in: ' + (fullName(x.b) || 'family') + (noSlot(pe) ? ' – no slot today, due in ' + hhmm(dueMs(pe)) : runLate ? ' – grotto running ' + runLate + ' min behind, due in ' + hhmm(dueMs(pe)) : '')); }
+      picked.clear(); $('q').value = ''; lastResults = []; renderResults(); $('q').focus();
+    };
+    card.appendChild(go);
+    return card;
+  }));
+}
+
+function addKidRow(){
+  const r = el('div', 'kidRow');
+  const n = el('input', 'sm'); n.placeholder = 'Child’s first name'; n.autocapitalize = 'words'; n.autocomplete = 'off';
+  const a = el('input', 'sm'); a.placeholder = 'Age'; a.maxLength = 12;
+  const w = el('input', 'sm'); w.placeholder = 'Wish (optional)'; w.autocomplete = 'off';
+  const x = el('button', 'rm', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Remove this child');
+  x.onclick = () => { r.remove(); if (!$('dKids').children.length) addKidRow(); };
+  r.append(n, a, w, x); $('dKids').appendChild(r); return n;
+}
+$('dMore').onclick = () => addKidRow().focus();
+for (let m = 10 * 60; m <= 17 * 60 + 45; m += 15){ const t = pad(Math.floor(m / 60)) + ':' + pad(m % 60), o = el('option', '', t); o.value = t; $('dSlot').appendChild(o); }
+/* Suggested "running behind": how late the last few groups went in compared with when they were due (ignoring any running-behind already set),
+   and how late the group at the front of the queue already is. Rounded down to 5 minutes. Only a suggestion: Elf HQ taps "Use it". */
+function suggestLate(list){
+  const now = Date.now(), base = e => dueMs(e) - runLate * 60000;
+  const recent = list.filter(e => e.seen && e.seenAt && now - e.seenAt < 30 * 60000).sort((a, b) => b.seenAt - a.seenAt).slice(0, 5);
+  const front = goingInOrder(list)[0];
+  if (!front) return runLate ? {v:0, why:'nobody is waiting'} : null;
+  const lates = recent.map(e => Math.max(0, (e.seenAt - base(e)) / 60000));
+  if (front && now > base(front)) lates.push((now - base(front)) / 60000);
+  if (!lates.length) return null;
+  const avg = lates.reduce((a, b) => a + b, 0) / lates.length, v = Math.min(180, Math.floor(avg / 5) * 5);
+  const why = recent.length ? 'the last ' + recent.length + ' groups went in about ' + Math.round(recent.reduce((a, e) => a + Math.max(0, (e.seenAt - base(e)) / 60000), 0) / recent.length) + ' min after their time'
+    : 'the next group is already ' + Math.round((now - base(front)) / 60000) + ' min past their time';
+  return {v, why};
+}
+$('lateSugUse').onclick = () => send({e:'late', id:'runlate', v:+$('lateSugUse').dataset.v});
+$('lateUp').onclick = () => send({e:'late', id:'runlate', v:Math.min(180, runLate + 5)});
+$('lateDown').onclick = () => send({e:'late', id:'runlate', v:Math.max(0, runLate - 5)});
+function fillXDays(){
+  const days = new Set(); try { Object.keys(localStorage).forEach(k => { if (/^gc-log-.*-\d{4}-\d{2}-\d{2}$/.test(k)) days.add(k.slice(-10)); }); } catch(e){}   // every stored day, whatever room code it was under
+  const daysA = [...days].sort().reverse(); $('xDay').replaceChildren(...daysA.map(d => { const o = el('option', '', d); o.value = d; return o; }));
+  $('xGo').disabled = $('xNames').disabled = $('xAll').disabled = !daysA.length;
+}
+function dayLog(d){ let L = []; try { Object.keys(localStorage).filter(k => k.startsWith('gc-log-') && k.endsWith('-' + d)).forEach(k => { L = L.concat(JSON.parse(store.get(k) || '[]')); }); } catch(e){}   // that day's list, under any room code
+  const seen = new Set(); return L.filter(m => m && (!m.mid || !seen.has(m.mid)) && (seen.add(m.mid), true)).sort((a, b) => a.ts - b.ts || (a.mid < b.mid ? -1 : 1)); }
+function csvSave(rows, name){
+  const q = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(q).join(',')).join('\n')], {type:'text/csv'}));
+  a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+const hms = ms => { if (!ms) return ''; const x = new Date(ms); return pad(x.getHours()) + ':' + pad(x.getMinutes()) + ':' + pad(x.getSeconds()); };
+// Replays the day's log and keeps every detail per group. Groups are numbered in check-in order (G1, G2…) in both downloads so the rows match up.
+function dayGroups(d, L){
+  const fam = new Map(); let late = 0, n = 0;
+  for (const m of L){
+    if (m.e === 'late'){ late = Math.max(0, Math.min(180, Math.round(+m.v || 0))); continue; }
+    if (m.e === 'add' && !fam.has(m.id)) fam.set(m.id, {g:'G' + (++n), at:m.at, slot:(m.b && m.b.d && m.b.d !== d ? '' : (m.b && m.b.s)) || '', src:(m.b && m.b.src) || 'Quick add', kids:(m.k || []).length,
+      name:fullName(m.b) || m.label || '', ref:(m.b && m.b.ref) || '', kidNames:(m.k || []).map(k => k[1]).filter(Boolean).join(' / '), kidAges:(m.k || []).map(k => k[2] || '?').join(' / '),
+      lateAtIn:late, calls:[], seen:0, firstSeen:0, undo:0, inTimes:[], undoTimes:[], by:m.by || '', moves:[], missed:0, del:0, called:0});
+    const f = fam.get(m.id); if (!f) continue;
+    if (m.e === 'call' && m.v){ f.calls.push(m.ts); f.called = m.ts; }
+    if (m.e === 'seen'){ if (m.v){ f.seen = m.ts; f.firstSeen = f.firstSeen || m.ts; f.inTimes.push(m.ts); } else { f.seen = 0; f.undo++; f.undoTimes.push(m.ts); } }
+    if (m.e === 'bump'){ if (f.called) f.missed++; f.called = 0; f.moves.push([m.ts, +m.to || 0]); }
+    if (m.e === 'del') f.del = m.ts;
+  }
+  return [...fam.values()].filter(f => f.src !== 'DEMO' && f.src !== 'TEST');
+}
+function downloadTimings(withNames){
+  const d = $('xDay').value, L = dayLog(d), t = ms => ms ? hhmm(ms) : '', mins = (a, b) => a && b ? Math.round((b - a) / 60000) : '';
+  const slotMsOf = f => { if (!f.slot) return null; const [h, mi] = f.slot.split(':').map(Number), x = new Date(f.at); x.setHours(h, mi, 0, 0); return x.getTime(); };
+  const head = ['group', 'booked_slot', 'source', 'children', 'arrived', 'called', 'went_in', 'minutes_waited', 'minutes_after_slot', 'times_moved',
+    'times_called', 'call_times', 'last_called', 'minutes_first_call_to_in', 'minutes_last_call_to_in', 'missed_calls', 'moved_at', 'moved_to_slot',
+    'running_behind_at_checkin', 'undone_theyre_in', 'theyre_in_times', 'undo_times', 'removed_at'];
+  const rows = [withNames ? ['booker', 'booking_number', 'children_names', 'children_ages'].concat(head) : head];
+  dayGroups(d, L).sort((a, b) => a.at - b.at).forEach(f => {
+    const sm = slotMsOf(f), after = f.seen && sm != null ? Math.max(0, Math.round((f.seen - Math.max(sm, f.at)) / 60000)) : '';
+    const r = [f.g, f.slot, f.src, f.kids, t(f.at), t(f.calls[0]), t(f.seen), f.seen ? mins(f.at, f.seen) : '', after, f.moves.length || '',
+      f.calls.length || '', f.calls.map(hms).join(' '), t(f.calls[f.calls.length - 1]), f.seen ? mins(f.calls[0], f.seen) : '', f.seen ? mins(f.calls[f.calls.length - 1], f.seen) : '', f.missed || '',
+      f.moves.map(x => hms(x[0])).join(' '), f.moves.map(x => t(x[1])).join(' '), f.lateAtIn || '', f.undo || '', f.inTimes.map(hms).join(' '), f.undoTimes.map(hms).join(' '), f.del ? hms(f.del) : ''];
+    rows.push(withNames ? [f.name, f.ref, f.kidNames, f.kidAges].concat(r) : r);
+  });
+  csvSave(rows, 'grotto-timings-' + d + (withNames ? '-with-names' : '') + '.csv');
+}
+// Every single tap of the day, one row each, to the second. No names: groups are G1, G2… (same numbers as the timings download)
+function downloadEvents(){
+  const d = $('xDay').value, L = dayLog(d), byId = new Map();
+  { const fam = new Map(); let n = 0; for (const m of L) if (m.e === 'add' && !fam.has(m.id)) fam.set(m.id, 'G' + (++n)); fam.forEach((g, id) => byId.set(id, g)); }
+  const WHAT = {add:'checked in', call:'called', seen:'they\u2019re in', bump:'pushed back', del:'removed', late:'running behind set', booking:'on-the-day booking saved', unbook:'saved booking removed', prio:'priority (old)'};
+  const rows = [['time', 'event', 'group', 'booked_slot', 'detail', 'device']];
+  const calls = new Map();
+  for (const m of L){
+    if (!WHAT[m.e]) continue;
+    let what = WHAT[m.e], detail = '';
+    if (m.e === 'add') detail = ((m.k || []).length) + ' children · ' + ((m.b && m.b.src) || 'Quick add');
+    if (m.e === 'call'){ const c = (calls.get(m.id) || 0) + 1; calls.set(m.id, c); if (c > 1) what = 'called again'; detail = 'call ' + c; }
+    if (m.e === 'seen' && !m.v) what = 'they\u2019re in undone';
+    if (m.e === 'bump'){ detail = 'to the ' + hhmm(+m.to || 0) + ' slot'; calls.set(m.id, 0); }
+    if (m.e === 'late') detail = (+m.v || 0) + ' min';
+    const g = m.e === 'late' ? '' : (byId.get(m.id) || (m.e === 'booking' || m.e === 'unbook' ? '' : '?'));
+    const add = L.find(x => x.e === 'add' && x.id === m.id);
+    rows.push([hms(m.ts), what, g, (add && add.b && add.b.s) || '', detail, m.by || '']);
+  }
+  csvSave(rows, 'grotto-every-event-' + d + '.csv');
+}
+$('xGo').onclick = () => downloadTimings(false);
+$('xNames').onclick = () => downloadTimings(true);
+$('xAll').onclick = () => downloadEvents();
+async function saveDay(andIn){
+  const b = {f:$('dFirst').value.trim(), n:$('dSurname').value.trim(), src:'On the day'};
+  if ($('dSlot').value){ b.s = $('dSlot').value; b.d = today(); }   // they showed a booking email with this time
+  const k = [...$('dKids').children].map(r => [...r.querySelectorAll('input')].map(i => i.value.trim())).filter(v => v[0]).map(v => [newId(), v[0], v[1], v[2] || 'NA']);
+  if (!b.n){ $('dHint').textContent = 'Add the booker’s surname.'; $('dSurname').focus(); return; }
+  if (!k.length){ $('dHint').textContent = 'Add at least one child’s name.'; return; }
+  $('dHint').textContent = '';
+  if (andIn){ await checkIn(b, k); const pe = {b, at:Date.now()}; toast('Checked in: ' + fullName(b) + (noSlot(pe) ? ' – due in ' + hhmm(dueMs(pe)) : '')); }
+  else { await send({e:'booking', id:newId(), at:Date.now(), b, k}); toast('Saved. Search “' + b.n + '” when they arrive.'); }
+  $('dFirst').value = ''; $('dSurname').value = ''; $('dSlot').value = ''; $('dKids').replaceChildren(); addKidRow();
+}
+// ---- Dev: temporary test bookings ----
+$('tAdd').onclick = async () => {
+  const sur = $('tSurname').value.trim() || 'Testfamily', slot = $('tSlot').value;
+  if (!/^\d{2}:\d{2}$/.test(slot)){ $('tHint').textContent = 'Pick a booked slot time.'; return; }
+  const k = $('tKids').value.split(',').map(x => x.trim()).filter(Boolean).map(x => {
+    const m = x.match(/^(\S+)\s*(\d+)?\s*(.*)$/) || [];
+    return [newId(), m[1] || x, m[2] || '', (m[3] || '').trim() || 'NA'];
+  });
+  if (!k.length){ $('tHint').textContent = 'Add at least one child.'; return; }
+  const ref = 'TEST-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+  const b = {f:$('tFirst').value.trim(), n:sur, s:slot, d:today(), src:'TEST', ref};
+  await send({e:'booking', id:newId(), at:Date.now(), b, k});
+  $('tHint').textContent = 'Added ' + fullName(b) + ', slot ' + slot + ', booking ' + ref + '. Search “' + sur + '” on Find booking.';
+};
+// ---- Demo: six families timed around the current clock ----
+const slotAt = offMin => { const d = new Date(Date.now() + offMin * 60000); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+$('demoAdd').onclick = async () => {
+  if ([...entries.values()].some(e => !e.del && e.b && e.b.src === 'DEMO' && isoOf(e.at) === today()) && !confirm('There are demo families already. Add another set?')) return;
+  const demo = [   // arr = minutes ago they checked in; off = their slot relative to now (null = no slot)
+    {f:'Sarah', n:'Snowden', off:-25, arr:27, k:[['Ruby', '6', 'A unicorn'], ['Alfie', '4', 'Dinosaurs']]},              // window over
+    {f:'Tom',   n:'Holly',   off:-12, arr:14, k:[['Mia', '5', 'Paw Patrol tower']]},                                     // last 5 minutes
+    {f:'Priya', n:'Ivy',     off:-4,  arr:6,  k:[['Arjun', '7', 'Lego'], ['Leela', '3', 'A teddy']]},                     // in their window
+    {f:'Gemma', n:'Sprout',  off:null, arr:8, k:[['Noah', '5', 'A digger']]},                                            // on the day, no slot: due 5 min after arriving
+    {f:'Lee',   n:'Latimer', off:-20, arr:1,  k:[['Freya', '7', 'A bike']]},                                             // late: booked 20 min ago, just arrived
+    {f:'Dan',   n:'Frost',   off:22,  arr:0,  k:[['Oscar', '8', 'A football']]},                                          // early
+    {f:'Emma',  n:'Tinsel',  off:-30, arr:31, k:[['Isla', '6', 'A scooter']], seen:true}                                 // already seen Santa
+  ];
+  for (const d of demo){
+    const b = {f:d.f, n:d.n, s:d.off == null ? '' : slotAt(d.off), d:today(), src:'DEMO', ref:'DEMO-' + d.n.toUpperCase()};
+    const k = d.k.map(x => [newId(), x[0], x[1], x[2]]);
+    const id = newId();
+    await send({e:'add', id, at:Date.now() - d.arr * 60000, b, k, label:''});
+    if (d.seen) await send({e:'seen', id, v:true});
+  }
+  toast('Demo families added – have a look at the grotto iPad');
+  $('tHint').textContent = 'Added 7 demo families.';
+};
+$('demoClear').onclick = async () => {
+  const ids = [...entries.values()].filter(e => !e.del && e.b && e.b.src === 'DEMO').map(e => e.id);
+  const bk = [...dayBookings.entries()].filter(([, v]) => v.b && v.b.src === 'DEMO').map(([i]) => i);
+  if (!ids.length && !bk.length){ $('tHint').textContent = 'No demo families to remove.'; return; }
+  if (!confirm('Remove all demo families from both iPads?')) return;
+  for (const id of ids) await send({e:'del', id});
+  if (bk.length) await send({e:'unbook', id:newId(), ids:bk});
+  $('tHint').textContent = 'Demo families removed.';
+};
+$('tClear').onclick = () => {
+  const ids = [...dayBookings.entries()].filter(([, v]) => v.b && v.b.src === 'TEST').map(([i]) => i);
+  if (!ids.length){ $('tHint').textContent = 'No test bookings to remove.'; return; }
+  if (!confirm('Remove ' + ids.length + ' test booking(s)? Anyone already checked in from them stays on the lists – use Remove there.')) return;
+  send({e:'unbook', id:newId(), ids}); $('tHint').textContent = 'Removed ' + ids.length + ' test booking(s).';
+};
+$('dIn').onclick = () => saveDay(true);
+$('dOnly').onclick = () => saveDay(false);
+
+$('addForm').onsubmit = ev => {
+  ev.preventDefault();
+  const n = $('nameIn').value.trim().replace(/\s+/g, ' ');
+  if (!n) return;
+  checkIn({}, [], n); toast('Checked in: ' + n + ' – due in ' + hhmm(dueMs({b:{}, at:Date.now()})));
+  $('nameIn').value = ''; $('nameIn').focus();
+};
+
+/* ---------- drawing ---------- */
+let renderQueued = false;
+function scheduleRender(){ if (!renderQueued){ renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); } }
+/* lateness: minutes after their booked slot that they checked in (only when they came on the day they booked) */
+const LATE_MIN = 15;
+function minsLate(e){
+  const slot = e.b && e.b.s;
+  if (!slot || !/^\d{1,2}:\d{2}$/.test(slot) || (e.b.d && e.b.d !== isoOf(e.at))) return null;
+  const [h, m] = slot.split(':').map(Number), t = new Date(e.at);
+  return (t.getHours() * 60 + t.getMinutes()) - (h * 60 + m);
+}
+const fmtMins = m => m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + ' min';
+// still waiting after their booked window (slot + 15 min) has ended, today? minutes past the end, else 0
+const SLOT_MIN = 15;
+function overdue(e){
+  const slot = e.b && e.b.s;
+  if (e.seen || !slot || !/^\d{1,2}:\d{2}$/.test(slot) || (e.b.d && e.b.d !== today()) || isoOf(e.at) !== today()) return 0;
+  const [h, m] = slot.split(':').map(Number), now = new Date();
+  return Math.max(0, (now.getHours() * 60 + now.getMinutes()) - (h * 60 + m + SLOT_MIN));   // counted from the end of their window
+}
+// Where a waiting family is in their 15-minute window right now (only for today's slots):
+//   early (window not started) · now (in it) · ending (last 5 min) · over (window ended) · null (no slot / gone in / another day)
+// When a waiting family is due to go in: their booked slot, or DWELL_MIN after they arrived, whichever is later.
+// No slot (Quick add / booked on the day with no time) -> DWELL_MIN after they arrived. Late arrivals don't jump the queue.
+const DWELL_MIN = 5;
+const ONDAY_DWELL_MIN = 10;   // families with no slot today are due 10 min after they arrive (rounded up to 5 min)
+const VILLAGE_MAX = 15;   // Elf HQ counter goes red above this many groups waiting
+function slotMs(e){
+  const slot = e.b && e.b.s;
+  if (!slot || !/^\d{1,2}:\d{2}$/.test(slot) || (e.b.d && e.b.d !== isoOf(e.at))) return null;   // slot only counts on the day it was booked for
+  const [h, m] = slot.split(':').map(Number), t = new Date(e.at); t.setHours(h, m, 0, 0); return t.getTime();
+}
+// on-the-day families get a proper due time: arrival + ONDAY_DWELL_MIN, rounded up to the next 5 minutes (14:02 -> 14:15)
+const up5 = ms => Math.ceil(ms / 300000) * 300000;
+function dueMs(e){ if (e.bump) return e.bump + runLate * 60000;   // moved to a later slot by Elf HQ
+  const s = slotMs(e); return (s == null ? up5(e.at + ONDAY_DWELL_MIN * 60000) : Math.max(s, e.at + DWELL_MIN * 60000)) + runLate * 60000; }
+const HOLD_MS = 1000;
+let holdBusy = false, holdPending = false;   // while a button's being held, the list waits to redraw (or the hold would be lost)
+function holdToFire(btn, fire){
+  let t = null, fired = false;
+  const stop = () => { clearTimeout(t); t = null; btn.classList.remove('holding'); holdBusy = false; if (holdPending){ holdPending = false; scheduleRender(); } };
+  btn.addEventListener('pointerdown', ev => { ev.preventDefault(); stop(); fired = false; holdBusy = true; btn.classList.add('holding'); t = setTimeout(() => { stop(); fired = true; fire(); }, HOLD_MS); });
+  btn.addEventListener('pointerup', () => { const short = !!t; stop(); if (short && !fired) toast('Press and hold to move them to the next slot'); });
+  ['pointerleave', 'pointercancel'].forEach(n => btn.addEventListener(n, stop));
+  btn.addEventListener('contextmenu', ev => ev.preventDefault());   // stop iOS's long-press menu
+}
+function nextQuarter(from){ const t = new Date(from || Date.now()); t.setSeconds(0, 0); t.setMinutes(Math.floor(t.getMinutes() / 15) * 15 + 15); return t.getTime(); }   // 13:06 -> 13:15, 13:15 -> 13:30
+// Next slot: the quarter-hour after now, or after the slot they're already due in if that's later – so it only ever moves them back
+function nextBumpSlot(e){ return nextQuarter(Math.max(Date.now(), dueMs(e) - runLate * 60000)); }
+const isLate = e => { const s = slotMs(e); return s != null && e.at - s >= DWELL_MIN * 60000; };   // turned up 5+ min after their slot started
+const noSlot = e => slotMs(e) == null;
+function windowState(e){
+  if (e.seen || isoOf(e.at) !== today()) return null;
+  const mins = (Date.now() - dueMs(e)) / 60000;   // minutes since their window opened
+  if (mins < 0) return {st:'early', txt:'Due ' + hhmm(dueMs(e))};
+  if (mins < SLOT_MIN - 5) return {st:'now', txt:Math.ceil(SLOT_MIN - mins) + ' min left'};
+  if (mins < SLOT_MIN) return {st:'ending', txt:Math.ceil(SLOT_MIN - mins) + ' min left!'};
+  return {st:'over', txt:fmtMins(Math.max(1, Math.floor(mins - SLOT_MIN))) + ' over'};
+}
+// Who should go in next: waiting families by due time, then by arrival
+function goingInOrder(list){   // families already called up go first, in the order they were called
+  return list.filter(e => !e.seen).sort((a, b) => (a.called ? 0 : 1) - (b.called ? 0 : 1) || (a.called && b.called ? a.called - b.called : 0) || dueMs(a) - dueMs(b) || a.at - b.at || (a.id < b.id ? -1 : 1));
+}
+let timeMode = store.get('gc-timeView') === 'in' ? 'in' : 'booked';   // Booked slot unless this iPad was switched to Time checked in
+function showTimeMode(){ document.querySelectorAll('[data-time]').forEach(b => b.classList.toggle('on', b.dataset.time === timeMode)); }
+document.querySelectorAll('[data-time]').forEach(b => b.onclick = () => { timeMode = b.dataset.time; store.set('gc-timeView', timeMode); showTimeMode(); render(); });
+function timeCell(e){
+  const c = el('span', 'tm');
+  if (timeMode === 'booked'){
+    const over = overdue(e);
+    c.className = 'tm booked' + (e.b && e.b.s ? '' : ' none') + (over > 0 ? ' over' : '');
+    c.appendChild(el('small', '', over > 0 ? 'Window ended ' + fmtMins(over) + ' ago' : 'Booked'));
+    c.appendChild(document.createTextNode(e.b && e.b.s ? e.b.s : '—'));
+  }
+  else { c.appendChild(el('small', '', 'Checked in')); c.appendChild(document.createTextNode(hhmm(e.at))); }
+  return c;
+}
+function lateAlert(e, late){
+  $('lateTxt').textContent = '⏰ Late arrival: ' + entryTitle(e) + ' – booked ' + e.b.s + ', checked in ' + hhmm(e.at) + ' (' + fmtMins(late) + ' late)';
+  $('lateBanner').hidden = false;   // stays up until someone taps OK, so it isn't missed
+}
+$('lateOk').onclick = () => $('lateBanner').hidden = true;
+const open = new Set();
+function grottoLi(e){
+  const item = el('li', 'item'); item.dataset.id = e.id;
+  const who = el('span', 'who');
+  who.appendChild(el('span', 'n', entryTitle(e)));
+  if (open.has(e.id)){
+    if (e.k.length){
+      const box = el('span', 'kids');
+      e.k.forEach(k => {
+        const row = el('span', 'k'); row.appendChild(el('b', '', k[1]));
+        if (k[2]) row.appendChild(el('span', 'age', ', ' + k[2]));
+        row.appendChild(el('span', 'wish', 'Wants: ' + (k[3] || 'NA')));
+        box.appendChild(row);
+      });
+      who.appendChild(box);
+    } else who.appendChild(el('span', 'sub', 'No booking details (checked in by name only)'));
+  } else if (e.k.length) who.appendChild(el('span', 'sub', (e.k.length === 1 ? '1 child' : e.k.length + ' children') + ' · tap'));
+  const w = windowState(e);
+  if (w){ item.classList.add('st-' + w.st); const st = el('span', 'wstate', w.txt); const sub = who.querySelector('.sub'); sub ? who.insertBefore(st, sub) : who.appendChild(st); }
+  if (!e.seen && isLate(e)) who.prepend(el('span', 'flagTag late', 'Late'));
+  if (!e.seen && noSlot(e)) who.prepend(el('span', 'flagTag onday', 'On the day'));
+  if (e.called && !e.seen){ item.classList.add('called'); who.prepend(el('span', 'calledTag', '📣 Called ' + hhmm(e.called))); }
+  item.appendChild(who);
+  const ns = noSlot(e);
+  const tc = el('span', 'tm booked');
+  tc.appendChild(el('small', '', ns ? 'Due' : e.b && e.b.s ? 'Booked' : 'No slot'));
+  tc.appendChild(document.createTextNode(ns ? hhmm(dueMs(e)) : e.b && e.b.s ? e.b.s : '—'));
+  tc.appendChild(el('span', 'arr', 'arrived ' + hhmm(e.at)));
+  item.appendChild(tc);
+  if (!e.seen){
+    const cb = el('button', 'callBtn' + (e.called ? ' again' : ''), e.called ? 'Call again' : '📣 Call'); cb.type = 'button';
+    cb.onclick = ev => { ev.stopPropagation(); send({e:'call', id:e.id, v:true}); toast('📣 Calling ' + entryTitle(e) + ' on the TV'); };
+    item.appendChild(cb);
+  }
+  const b = el('button', 'inBtn', e.seen ? 'Undo' : 'They’re in'); b.type = 'button';
+  b.onclick = ev => { ev.stopPropagation(); send({e:'seen', id:e.id, v:!e.seen}); };
+  item.appendChild(b);
+  item.onclick = () => { open.has(e.id) ? open.delete(e.id) : open.add(e.id); render(); };
+  return item;
+}
+let nextId = null;
+function nextCard(e){
+  const box = $('gNext');
+  if (!e){ box.hidden = true; box.replaceChildren(); return; }
+  const w = windowState(e);
+  box.hidden = false; box.className = 'nextCard' + (w ? ' st-' + w.st : '');
+  const top = el('div', 'ncTop');
+  const left = el('div', 'ncWho');
+  left.appendChild(el('div', 'ncLabel', 'Next in'));
+  left.appendChild(el('div', 'ncName', entryTitle(e)));
+  if (w) left.appendChild(el('div', 'ncState', w.txt));
+  top.appendChild(left);
+  if (e.b && e.b.s){ const sb = el('div', 'ncSlot'); sb.appendChild(el('small', '', 'Booked')); sb.appendChild(el('b', '', e.b.s)); top.appendChild(sb); }
+  box.replaceChildren(top);
+  if (e.k.length){
+    const kids = el('div', 'ncKids');
+    e.k.forEach(k => { const r = el('div', 'ncKid'); r.appendChild(el('b', '', k[1])); if (k[2]) r.appendChild(el('span', '', ', ' + k[2])); r.appendChild(el('span', 'w', 'Wants: ' + (k[3] || 'NA'))); kids.appendChild(r); });
+    box.appendChild(kids);
+  }
+  const b = el('button', 'ncIn', 'They’re in'); b.type = 'button';
+  b.onclick = () => send({e:'seen', id:e.id, v:true});
+  box.appendChild(b);
+}
+let known = null, seenOpen = false;
+/* ---------- TV screen ---------- */
+let tvStyle = store.get('gc-tvStyle') || 'surname';
+function tvName(e){
+  const b = e.b || {}, kids = e.k.map(k => String(k[1] || '').split(/[\s.,]+/)[0]).filter(Boolean);
+  if (tvStyle === 'kids' && kids.length) return kids.length > 1 ? kids.slice(0, -1).join(', ') + ' & ' + kids[kids.length - 1] : kids[0];
+  if (tvStyle === 'initial' && b.f) return b.f + (b.n ? ' ' + b.n[0].toUpperCase() + '.' : '');
+  if (b.n) return 'The ' + b.n + ' Group';
+  const w = String(e.label || '').trim().split(/\s+/).filter(Boolean);   // Quick add: a booker's name typed in, e.g. "Sarah Smith"
+  if (w.length > 1 && tvStyle === 'initial') return w[0] + ' ' + w[w.length - 1][0].toUpperCase() + '.';
+  if (w.length) return 'The ' + w[w.length - 1].replace(/^./, c => c.toUpperCase()) + ' Group';
+  return kids.length ? kids.join(' & ') : 'Next group';
+}
+function renderTV(list){
+  $('tvClock').textContent = hhmm(Date.now());
+  $('tvLate').hidden = !runLate; $('tvLate').textContent = 'Running ' + runLate + ' min behind';
+  if (tvPopId && !$('tvPop').hidden){ const pe = entries.get(tvPopId); if (!pe || pe.seen || !pe.called) $('tvPop').hidden = true; }   // they've gone in: take the pop-up down
+  const called = list.filter(e => e.called && !e.seen).sort((a, b) => b.called - a.called).slice(0, 3);
+  $('tvNow').replaceChildren(...(called.length ? called.map((e, i) => { const d = el('div', 'tvCall' + (i ? ' old' : '')); d.appendChild(el('b', '', tvName(e))); d.appendChild(el('span', '', 'Called at ' + hhmm(e.called) + ' – please come to the grotto')); return d; })
+    : [el('div', 'tvEmpty', 'Santa will call the next group shortly')]));
+  const next = goingInOrder(list).filter(e => !e.called).slice(0, 5);
+  $('tvNextList').replaceChildren(...next.map(e => el('li', '', tvName(e))));
+  // video layout: slim strip along the bottom
+  $('tvSClock').textContent = hhmm(Date.now());
+  $('tvSLate').hidden = !runLate; $('tvSLate').textContent = 'Running ' + runLate + ' min behind';
+  $('tvSName').textContent = called.length ? tvName(called[0]) : 'Santa will call the next group shortly';
+  $('tvSName').classList.toggle('none', !called.length);
+  $('tvSNext').textContent = next.length ? 'Coming up: ' + next.slice(0, 3).map(tvName).join(' · ') : '';
+}
+let tvPopT = null, tvPopId = null; const tvShown = new Map();
+/* ---------- Santa's screen (grotto iPad on a stand) ---------- */
+let gListView = store.get('gc-gListView') === '1';
+function svCard(e, prev){
+  const c = el('div', 'svCard' + (prev ? ' prev' : ''));
+  const state = e.seen ? '✓ Went in ' + hhmm(e.seenAt || Date.now())
+                       : '📣 Called ' + hhmm(e.called) + (e.called && Date.now() - e.called > 60000 ? ' (' + Math.floor((Date.now() - e.called) / 60000) + ' min ago)' : '') + ' – waiting outside';
+  c.appendChild(el('div', 'svState' + (e.seen && !prev ? ' seen' : ''), state));
+  if (e.missed && !e.seen) c.appendChild(missTag(e));
+  c.appendChild(el('div', 'svName', entryTitle(e)));
+  const kids = el('div', 'svKids');
+  (e.k.length ? e.k : [[0, 'No children’s details', '', '']]).forEach(k => {
+    const d = el('div', 'svKid'); d.appendChild(el('b', '', k[1] || 'Child'));
+    if (k[2]) d.appendChild(el('span', 'age', k[2] + (/^\d+$/.test(String(k[2])) ? (k[2] == 1 ? ' year' : ' years') : '')));
+    d.appendChild(el('span', 'wish', '🎁 ' + (k[3] || 'No wish given'))); kids.appendChild(d);
+  });
+  c.appendChild(kids); return c;
+}
+const missTag = e => el('span', 'missTag', e.missed > 1 ? 'Missed ' + e.missed + ' calls' : 'Missed first call');
+function fillNext(box, list){   // "Next up": the first group in the queue that hasn't been called yet
+  const next = goingInOrder(list).filter(e => !e.called), n = next[0];
+  box.replaceChildren();
+  box.appendChild(el('div', 'svNextLabel', 'Next up'));
+  if (!n){ box.appendChild(document.createTextNode('Nobody else waiting')); return; }
+  if (n.missed) box.appendChild(missTag(n));
+  box.appendChild(el('b', '', entryTitle(n)));
+  if (next.length > 1) box.appendChild(el('span', 'svMore', ' · then ' + (next.length - 1) + ' more waiting'));
+  const kl = el('div', 'svNextKids');   // each child: name (age) – what they want
+  n.k.forEach(k => kl.appendChild(el('div', '', (k[1] || 'Child') + (k[2] ? ' (' + k[2] + ')' : '') + ' – 🎁 ' + (k[3] || 'no wish given'))));
+  if (!n.k.length) kl.appendChild(el('div', '', 'No children’s details (Quick add)'));
+  box.appendChild(kl);
+}
+function renderSanta(list){
+  $('santaView').hidden = gListView; $('gListView').hidden = !gListView;
+  $('svClock').textContent = hhmm(Date.now());
+  $('svLate').hidden = !runLate; $('svLate').textContent = 'Running ' + runLate + ' min behind';
+  // top: groups that have been called and should be waiting outside, oldest call first – the ones to look for
+  const waitingOut = list.filter(e => e.called && !e.seen).sort((a, b) => a.called - b.called);
+  $('svNow').replaceChildren(...(waitingOut.length ? waitingOut.map(e => svCard(e)) : [el('div', 'svEmpty', 'Nobody called yet – Elf HQ will call the next group, and their children’s names, ages and wishes will show here')]));
+  // bottom: the last two groups who went in (two Santas), side by side, if they went in within the last 20 minutes
+  const withSanta = list.filter(e => e.seen && e.seenAt && Date.now() - e.seenAt < 20 * 60000).sort((a, b) => b.seenAt - a.seenAt).slice(0, 2);
+  $('svPrev').replaceChildren(...withSanta.map(e => svCard(e, true)));
+  $('svWithWrap').hidden = !withSanta.length;
+  fillNext($('svNext'), list);
+  { const bar = $('bar'), bh = bar.hidden || bar.classList.contains('tvHide') ? 0 : bar.offsetHeight; $('svWithWrap').style.bottom = bh + 'px'; }   // sit just above the status bar
+  santaPop(list);
+}
+let svPopId = null;
+// "Coming in now" pop-up: always the oldest group that's been called but not yet marked "They're in" –
+// stays up (and doesn't jump to a newer call) until that group is confirmed in, then moves to the next one.
+function santaPop(list){
+  const pending = list.filter(e => e.called && !e.seen).sort((a, b) => a.called - b.called);
+  const e = pending[0];
+  if (!e){ $('svPop').hidden = true; svPopId = null; return; }
+  if (svPopId === e.id){ fillNext($('svPopNext'), list); return; }   // same group still waited on – just keep the queue info fresh
+  const card = svCard(e); card.querySelector('.svState').remove();
+  $('svPopBody').replaceChildren(card); fillNext($('svPopNext'), list); $('svPop').hidden = false; svPopId = e.id; chime();
+}
+$('svPop').onclick = () => $('svPop').hidden = true;
+$('svToList').onclick = () => { gListView = true; store.set('gc-gListView', '1'); render(); };
+$('svToSanta').onclick = () => { gListView = false; store.set('gc-gListView', '0'); render(); };
+function tvCalls(msgs){   // a fresh call (or "call again") pops up big for 20 seconds, with a bell
+  const c = msgs.filter(m => m.e === 'call' && m.v && Date.now() - m.ts < 60000).sort((a, b) => b.ts - a.ts)[0];
+  if (!c || tvShown.get(c.id) === c.ts) return;
+  tvShown.set(c.id, c.ts);
+  const e = entries.get(c.id); if (!e || e.seen) return;
+  $('tvPopName').textContent = tvName(e); $('tvPop').hidden = false; tvPopId = e.id; bell();
+  clearTimeout(tvPopT); tvPopT = setTimeout(() => $('tvPop').hidden = true, 20000);   // pop-up stays up 20 seconds
+}
+$('tvStyle').value = tvStyle;
+/* TV video loop: upload a new checkin/tv/loop.mp4 on GitHub and the TVs swap to it within ~5 minutes */
+const TV_VID = 'tv/loop.mp4';
+let tvVidTag = null, tvVidTimer = null, tvVidBad = false;
+const isVillage = () => role === 'tv' && village;
+function tvVidShow(){ $('tvVid').hidden = !(isVillage() && !tvVidBad); }
+const tvStripObs = new ResizeObserver(es => { for (const e of es) $('tvVid').style.setProperty('--stripH', e.contentRect.height + 'px'); });
+tvStripObs.observe($('tvStrip'));
+async function tvVidCheck(){
+  if (!isVillage()) return;
+  let tag = null;
+  try { const r = await fetch(TV_VID, {method:'HEAD', cache:'no-store'}); if (r.ok) tag = r.headers.get('etag') || r.headers.get('last-modified') || r.headers.get('content-length'); } catch(e){}
+  const v = $('tvVideo');
+  if (tag && tag !== tvVidTag){ tvVidTag = tag; tvVidBad = false; v.src = TV_VID + '?v=' + encodeURIComponent(tag); v.load(); }
+  else if (!v.src){ v.src = TV_VID; }
+  try { await v.play(); } catch(e){}
+  tvVidShow();
+}
+$('tvVideo').addEventListener('error', () => { tvVidBad = true; tvVidShow(); setTimeout(() => { tvVidTag = null; tvVidCheck(); }, 60000); });   // no video / won't play: fall back to the names list, try again in a minute
+$('tvVideo').addEventListener('playing', () => { tvVidBad = false; tvVidShow(); });
+$('tvVideo').addEventListener('pause', () => { if (isVillage()) setTimeout(() => $('tvVideo').play().catch(() => {}), 1000); });
+function tvVidStart(){ clearInterval(tvVidTimer); if (!isVillage()){ $('tvVid').hidden = true; try { $('tvVideo').pause(); } catch(e){} return; }
+  tvVidShow(); tvVidCheck(); tvVidTimer = setInterval(tvVidCheck, 5 * 60000); }
+let tvBarT = null;
+const tvBar = () => { if (role !== 'tv') return; $('bar').classList.remove('tvHide'); clearTimeout(tvBarT); tvBarT = setTimeout(() => $('bar').classList.add('tvHide'), 15000); };
+document.addEventListener('keydown', tvBar); document.addEventListener('click', tvBar);
+$('tvStyle').onchange = () => { tvStyle = $('tvStyle').value; store.set('gc-tvStyle', tvStyle); render(); };
+function render(){
+  if (holdBusy && role === 'elf'){ holdPending = true; return; }
+  const list = current();
+  if (role === 'elf'){
+    const waitingE = list.filter(e => !e.seen), seenE = list.filter(e => e.seen);
+    $('eCount').textContent = waitingE.length + ' waiting · ' + seenE.length + ' seen Santa';
+    $('lateN').textContent = runLate ? '+' + runLate + ' min' : 'On time'; $('lateBar').classList.toggle('on', !!runLate);
+    const sug = suggestLate(list);
+    $('lateSug').hidden = !sug || sug.v === runLate;
+    $('lateNote').hidden = !$('lateSug').hidden;   // the suggestion takes the note's place
+    if (sug && sug.v !== runLate){ $('lateSugTxt').textContent = sug.v ? 'Suggested +' + sug.v + ' min' : 'Suggested: on time'; $('lateSug').title = sug.why; $('lateSugUse').dataset.v = sug.v; }
+    $('eVillageN').textContent = waitingE.length; $('eVillage').classList.toggle('full', waitingE.length > VILLAGE_MAX); $('eVillage').lastChild.innerHTML = (waitingE.length === 1 ? 'group in' : 'groups in') + '<br>the village';
+    const row = e => {
+      const item = el('li', 'item');
+      const who = el('span', 'who'); who.appendChild(el('span', 'n', entryTitle(e)));
+      e.k.forEach(k => who.appendChild(el('span', 'extra', k[1] + (k[2] ? ' (' + k[2] + ')' : '') + ' – ' + (k[3] || 'NA'))));
+      if (e.missed && !e.seen) who.prepend(missTag(e));
+      item.appendChild(who); item.appendChild(el('span', 'tm', hhmm(e.at) + (!e.seen && (noSlot(e) || runLate) ? ' · due ' + hhmm(dueMs(e)) : ''))); if (e.called && !e.seen) who.appendChild(el('span', 'eCalled', '📣 Called up at ' + hhmm(e.called))); if (e.bump && !e.seen && !e.called) who.appendChild(el('span', 'eBumped', '⏭ Moved to ' + hhmm(e.bump) + ' slot'));
+      const side = el('span', 'side');
+      if (!e.seen){
+        const cb = el('button', 'callBtn eCall' + (e.called ? ' again' : ''), e.called ? 'Call again' : '📣 Call'); cb.type = 'button';
+        cb.onclick = () => { send({e:'call', id:e.id, v:true}); toast('📣 Calling ' + entryTitle(e) + ' – on the TV and Santa’s screen'); };
+        const nb = el('button', 'bumpBtn', '⏭ Hold: next slot'); nb.type = 'button';
+        holdToFire(nb, () => { const to = nextBumpSlot(e); send({e:'bump', id:e.id, to}); toast('⏭ ' + entryTitle(e) + ' moved to the ' + hhmm(to) + ' slot'); });
+        const cr = el('span', 'callRow'); cr.appendChild(cb); cr.appendChild(nb); side.appendChild(cr);   // Call and Next slot side by side
+      }
+      const ib = el('button', 'inBtn eIn', e.seen ? 'Undo' : 'They’re in'); ib.type = 'button';
+      ib.onclick = () => send({e:'seen', id:e.id, v:!e.seen});
+      side.appendChild(ib);
+      if (e.seen) side.appendChild(el('span', 'status seen', '✓ Seen Santa'));
+      const x = el('button', 'x', 'Remove'); x.type = 'button';
+      x.onclick = () => { if (confirm('Remove ' + entryTitle(e) + ' from the grotto list?')) send({e:'del', id:e.id}); };
+      side.appendChild(x); item.appendChild(side);
+      if (e.seen) item.classList.add('doneElf');
+      return item;
+    };
+    const queueE = goingInOrder(list);   // the order they should go in: called groups first, then by due time
+    const items = queueE.map((e, i) => { const r = row(e); if (i === 0){ r.classList.add('isNextElf'); r.querySelector('.who').prepend(el('span', 'nextTag', 'Next')); } return r; });
+    if (!waitingE.length) items.push(el('li', 'empty', list.length ? 'Nobody waiting – everyone has seen Santa' : 'Nobody checked in yet today'));
+    // families who've seen Santa fold away into one tab, closed unless someone opens it
+    if (seenE.length){
+      const tab = el('li', 'seenTab'); const btn = el('button', 'seenToggle', (seenOpen ? '▾ ' : '▸ ') + '✓ Seen Santa · ' + seenE.length + (seenE.length === 1 ? ' family' : ' families'));
+      btn.type = 'button'; btn.onclick = () => { seenOpen = !seenOpen; render(); };
+      tab.appendChild(btn); items.push(tab);
+      if (seenOpen) seenE.slice().reverse().forEach(e => items.push(row(e)));
+    }
+    $('eList').replaceChildren(...items);
+    if (lastResults.length && !addingTo) renderResults();   // don't redraw under someone typing a new child's details
+  } else if (role === 'tv'){
+    renderTV(list);
+  } else if (role === 'grotto'){
+    renderSanta(list);
+    const waiting = list.filter(e => !e.seen).length;
+    $('gLate').hidden = !runLate; $('gLate').textContent = '⏱ Running ' + runLate + ' min behind (set by Elf HQ) – times below include it';
+    $('gCount').textContent = waiting + (waiting === 1 ? ' family' : ' families') + ' waiting · ' + (list.length - waiting) + ' gone in';
+    $('hideSeen').textContent = hideSeen ? 'Show families who’ve gone in' : 'Hide families who’ve gone in';
+    const queue = goingInOrder(list);   // waiting families, the order they should go in
+    nextCard(null);
+    const gone = list.filter(e => e.seen).sort((a, b) => b.at - a.at);
+    const rows = queue.concat(hideSeen ? [] : gone);
+    const items = rows.map((e, i) => {
+      const item = grottoLi(e); if (e.seen) item.classList.add('seen');
+      if (i === 0 && !e.seen){ item.classList.add('isNext'); item.querySelector('.who').prepend(el('span', 'nextTag', 'Next')); }
+      if (known && !known.has(e.id)) item.classList.add('flash');
+      return item;
+    });
+    if (gone.length && !hideSeen && queue.length) items.splice(queue.length, 0, el('li', 'listHead', 'Gone in'));
+    $('gList').replaceChildren(...(items.length || queue.length ? items : [el('li', 'empty', list.length ? 'Everyone has gone in to Santa' : 'Nobody checked in yet today')]));
+    known = new Set(list.map(e => e.id));
+  }
+}
+$('hideSeen').onclick = () => { hideSeen = !hideSeen; store.set('gc-hideSeen', hideSeen ? '1' : '0'); render(); };
+
+/* ---------- chime on the grotto iPad (iPads need one tap first) ---------- */
+let ac = null;
+function chime(){
+  if (role !== 'grotto' || !ac) return;
+  const now = ac.currentTime;
+  [988, 1319].forEach((f, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, now + i * .14); g.gain.linearRampToValueAtTime(.2, now + i * .14 + .02); g.gain.exponentialRampToValueAtTime(.001, now + i * .14 + .8);
+    o.connect(g).connect(ac.destination); o.start(now + i * .14); o.stop(now + i * .14 + .9);
+  });
+}
+function bell(){
+  if (role !== 'tv' || !ac) return;
+  const now = ac.currentTime;
+  [784, 988, 1175, 1568].forEach((f, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, now + i * .18); g.gain.linearRampToValueAtTime(.35, now + i * .18 + .02); g.gain.exponentialRampToValueAtTime(.001, now + i * .18 + 1.4);
+    o.connect(g).connect(ac.destination); o.start(now + i * .18); o.stop(now + i * .18 + 1.5);
+  });
+}
+function goFullscreen(){ const d = document.documentElement;
+  const req = d.requestFullscreen || d.webkitRequestFullscreen || d.mozRequestFullScreen || d.msRequestFullscreen;
+  if (req) try { req.call(d); } catch(e){} }
+$('unlockBtn').onclick = () => { try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch(e){} $('unlock').hidden = true; wake(); if (isVillage()) tvVidCheck(); goFullscreen(); };
+// Fire TV remote/Silk: any button press can bring the address bar back and drop out of fullscreen - a key press still counts as a user gesture, so quietly ask again
+document.addEventListener('keydown', () => { if (role === 'tv' && !document.fullscreenElement) goFullscreen(); });
+document.addEventListener('fullscreenchange', () => { if (role === 'tv' && !document.fullscreenElement) setTimeout(goFullscreen, 300); });
+
+async function wake(){ try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch(e){} }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !key || !$('setup').hidden) return;
+  awaySent = false; wake(); loadBookings(); prepAway();
+  // coming back from sleep: the link may have died while the iPad was put away, so check and re-link
+  if (!peer || peer.destroyed) startPeer();
+  else if (peer.disconnected) try { peer.reconnect(); } catch(e){}
+  links.forEach((L, id) => { if (performance.now() - L.heard > 30000){ try { L.c.close(); } catch(e){} links.delete(id); } });
+  links.forEach(L => sendTo(L, {t:'hello', from:role}));
+  dial(); showLink();
+});
+
+/* ---------- setup ---------- */
+function showSetup(msg){
+  ['elf','grotto','tv','bar'].forEach(id => $(id).hidden = true); $('tvPop').hidden = true; clearInterval(tvVidTimer); try { $('tvVideo').pause(); } catch(e){}
+  $('setup').hidden = false;
+  document.querySelectorAll('.role').forEach(b => b.classList.toggle('on', b.dataset.role === (village && role === 'tv' ? 'village' : role)));
+  $('room').value = store.get('gc-roomTyped') || code; $('setupMsg').textContent = msg || ''; check();
+  fitSetup();
+}
+// The setup card is sized for an iPad; on a TV (tiny or huge browser windows) scale it so it all fits on one screen without scrolling
+function fitSetup(){
+  const c = document.querySelector('#setup .card'); if (!c || $('setup').hidden) return;
+  c.style.transform = ''; c.style.marginTop = '';
+  const w = c.offsetWidth, h = c.offsetHeight + 90;   // + the logo sticking out of the top
+  let k = Math.min((innerWidth - 24) / w, (innerHeight - 60) / h);
+  k = Math.max(.5, Math.min(2.6, k));
+  if (k > .97 && k < 1.25) k = 1;   // iPads and phones: leave as it is
+  if (k !== 1){ c.style.transformOrigin = 'top center'; c.style.transform = 'scale(' + k + ')'; c.style.marginTop = Math.max(70 * k, (innerHeight - h * k) / 2 + 84 * k) + 'px'; c.style.marginBottom = (h * (k - 1) - 90 * k) + 'px'; }
+}
+addEventListener('resize', fitSetup);
+// Only letters and numbers count, so dashes, spaces, autocorrect dashes and capitals don't matter: lynx snowy tinsel 97 = LYNX-SNOWY-TINSEL-97
+const cleanCode = s => String(s || '').toUpperCase().normalize('NFKD').replace(/[^A-Z0-9]/g, '');
+function check(){ $('start').disabled = !(role && cleanCode($('room').value).length >= 6); }
+// picking Elf HQ / Grotto only changes the highlighted button: whatever's typed in the code box stays put
+document.querySelectorAll('.role').forEach(b => b.onclick = () => { village = b.dataset.role === 'village'; role = village ? 'tv' : b.dataset.role; document.querySelectorAll('.role').forEach(x => x.classList.toggle('on', x === b)); check(); });
+$('room').oninput = () => { startAnyway = ''; $('setupMsg').textContent = cleanCode($('room').value).length < 6 ? 'The room code is at least 6 letters and numbers.' : ''; check(); };
+// Does this code unlock the bookings file? true / false, or null if it couldn't be checked (no internet / no file)
+async function codeMatches(c){
+  try {
+    const r = await fetch('bookings.enc.json', {cache:'no-store'});
+    if (!r.ok) return null;
+    const f = await r.json(), k = await makeKey(c);
+    return !!(await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(f.iv)}, k, unb64(f.data)).catch(() => null));
+  } catch(e){ return null; }
+}
+let startAnyway = '';
+$('start').onclick = async () => {
+  const c = cleanCode($('room').value);
+  if (startAnyway !== c){
+    $('start').disabled = true; $('setupMsg').className = 'hint'; $('setupMsg').textContent = 'Checking the room code…';
+    const ok = await codeMatches(c);
+    $('start').disabled = false;
+    if (ok === false){
+      $('setupMsg').className = 'hint bad';
+      $('setupMsg').textContent = '⚠ That room code isn’t right. Check the spelling and try again.';
+      return;   // only the real room code gets in
+    }
+  }
+  startAnyway = '';
+  code = c; store.set('gc-role', role); store.set('gc-village', village ? '1' : '0'); store.set('gc-room', code); store.set('gc-roomTyped', $('room').value.trim()); begin();
+};
+async function stopAll(){ await sendBye().catch(() => {}); awayBody = null; clearInterval(tickTimer); setTimeout(stopPeer, 300); }
+$('logout').onclick = () => {
+  if (!confirm('Log out of this iPad? It will need the room code again. Today’s check-ins stay saved on this iPad.')) return;
+  stopAll();
+  ['gc-role', 'gc-room', 'gc-roomTyped', 'gc-village'].forEach(k => { try { localStorage.removeItem(k); } catch(e){} });
+   // today's list is kept on this iPad (and comes straight back when it logs in again)
+  role = null; village = false; code = ''; key = null; hubId = '';
+  bookings = []; bookingsState = 'none'; entries.clear(); dayBookings.clear(); runLate = 0; log = []; logMids.clear(); open.clear(); known = null;
+  lastResults = []; picked.clear(); pickedDay = ''; $('q').value = ''; $('results').replaceChildren(); $('bkInfo').textContent = '';
+  if (location.search) history.replaceState(null, '', location.pathname);
+  $('unlock').hidden = true; $('peerAlert').hidden = true; $('codeBanner').hidden = true;
+  showSetup('Logged out.');
+};
+$('cog').onclick = () => { if (confirm('Open settings? (which iPad, room code)')){ stopAll(); showSetup(); } };
+
+async function begin(){
+  if (!window.crypto || !crypto.subtle){ showSetup('This browser can’t unlock the bookings. Open the GitHub link in Safari.'); return; }
+  $('setup').hidden = true;
+  $('elf').hidden = role !== 'elf'; $('grotto').hidden = role !== 'grotto'; $('tv').hidden = role !== 'tv'; $('tvStyle').hidden = role !== 'tv'; tvVidStart();
+  $('bar').hidden = false;
+  $('bar').classList.toggle('tvHide', role === 'tv');                                                   // TV: hidden; press OK / click to show it for 15 seconds
+  document.title = (role === 'elf' ? 'Elf HQ' : role === 'tv' ? (village ? 'Village TV' : 'TV screen') : 'Grotto') + ' – Grotto Check-in';
+  setConn(false, 'Unlocking…');
+  key = await makeKey(code); hubId = await hubOf(code);
+  known = null; loadLog();
+  if (role === 'grotto' || role === 'tv'){ $('unlockBtn').textContent = role === 'tv' ? 'Tap to start (turns on the bell)' : 'Tap to start (turns on the chime)'; $('unlock').hidden = false; }
+  if (role === 'elf') showTab('find');
+  await loadBookings();   // the grotto iPad loads it too, only to check the room code is right
+  render(); startPeer(); wake();
+  $('peerAlert').hidden = true; awaySent = false; prepAway();
+  // keep the link healthy: Elf HQ re-dials if it dropped; a tiny keep-alive over the link (free – it doesn't leave the two iPads)
+  clearInterval(linkTimer); let tick = 0; linkTimer = setInterval(() => {
+    links.forEach((L, id) => { if (performance.now() - L.heard > 12000){ try { L.c.close(); } catch(e){} links.delete(id); } });   // silent for 12s: treat as gone and re-link
+    if (!document.hidden) links.forEach(L => sendTo(L, {t:'ka', from:role}));
+    dial(); showLink();
+    if (++tick % 5 === 0) prepAway();
+  }, 4000);
+  // redraw now and then so red "window ended" times and late tags appear on time – no network involved
+  clearInterval(tickTimer); tickTimer = setInterval(() => render(), role === 'elf' ? 30000 : role === 'tv' ? 5000 : 10000);
+}
+
+if ((role === 'elf' || role === 'grotto' || role === 'tv') && code.length >= 6){
+  begin();
+  codeMatches(code).then(ok => {   // a saved code that's no longer right (e.g. the code was changed): back to the start screen
+    if (ok !== false) return;
+    stopAll(); ['gc-room', 'gc-roomTyped'].forEach(k => { try { localStorage.removeItem(k); } catch(e){} });
+    code = ''; key = null; hubId = ''; showSetup('The room code has changed – type the new one.');
+  });
+} else showSetup(code && code.length < 6 ? 'The room code has changed. Ask Joel for the new one.' : '');
+/* ---------- updates: when a new version (or new bookings) is published, reload by itself so the iPads never run an old copy ---------- */
+let seenVersion = null;
+async function checkVersion(){
+  if (window.__SIM) return;
+  try {
+    const v = (await (await fetch('version.json', {cache:'no-store'})).json()).v;
+    if (seenVersion === null){ seenVersion = v; return; }
+    if (v === seenVersion) return;
+    const a = document.activeElement;   // don't reload under someone typing
+    if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value) return;
+    if (hubId) saveLog(); location.reload();
+  } catch(e){}
+}
+checkVersion(); setInterval(checkVersion, 120000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+if (window.__SIM) window.__t = {send, render, current, goingInOrder, dueMs, slotMs, entries, get runLate(){ return runLate; }};
+})();
+</script>
+</body>
+</html>
